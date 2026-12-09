@@ -1,0 +1,2523 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SQL & 3НФ Тренажёр — Фабрика «СпецТекс» (MySQL / phpMyAdmin)</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --bg-card: #1e293b;
+    --bg-card-hover: #263349;
+    --bg-input: #0b1120;
+    --border: #334155;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --primary: #3b82f6;
+    --primary-hover: #2563eb;
+    --accent: #8b5cf6;
+    --success: #10b981;
+    --success-bg: rgba(16, 185, 129, 0.14);
+    --warning: #f59e0b;
+    --warning-bg: rgba(245, 158, 11, 0.14);
+    --danger: #ef4444;
+    --danger-bg: rgba(239, 68, 68, 0.14);
+    --mono: 'Consolas', 'Monaco', 'Courier New', monospace;
+    --sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Шапка и верхняя панель прогресса (HUD) */
+  header {
+    background: #0b1120;
+    border-bottom: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--primary), var(--accent));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-family: var(--mono);
+    font-size: 16px;
+    color: #fff;
+  }
+  .brand h1 { font-size: 17px; font-weight: 700; }
+  .brand span { font-size: 12px; color: var(--text-muted); display: block; }
+
+  .hud {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .badge-xp {
+    background: rgba(59, 130, 246, 0.15);
+    border: 1px solid rgba(59, 130, 246, 0.4);
+    color: #93c5fd;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .badge-err {
+    background: rgba(239, 68, 68, 0.12);
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    color: #fca5a5;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .progress-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+  .progress-bar {
+    width: 110px;
+    height: 8px;
+    background: var(--bg-card);
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--primary), var(--success));
+    width: 0%;
+    transition: width 0.35s ease;
+  }
+
+  /* Кнопки */
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text);
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:hover:not(:disabled) { background: var(--bg-card-hover); border-color: #475569; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+  .btn-success {
+    background: var(--success);
+    border-color: var(--success);
+    color: #052e16;
+    font-weight: 700;
+  }
+  .btn-success:hover:not(:disabled) { filter: brightness(1.08); }
+  .btn-warning {
+    background: var(--warning-bg);
+    border-color: rgba(245, 158, 11, 0.4);
+    color: #fcd34d;
+  }
+  .btn-danger {
+    background: var(--danger-bg);
+    border-color: rgba(239, 68, 68, 0.4);
+    color: #fca5a5;
+  }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+  /* Навигация по уровням */
+  .level-nav {
+    background: #131c31;
+    border-bottom: 1px solid var(--border);
+    padding: 10px 24px;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+  }
+  .level-tab {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.15s;
+  }
+  .level-tab:hover { color: var(--text); border-color: #64748b; }
+  .level-tab.active {
+    background: rgba(59, 130, 246, 0.18);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .level-tab.done {
+    border-color: rgba(16, 185, 129, 0.5);
+  }
+  .lvl-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: var(--bg);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .level-tab.active .lvl-num { background: var(--primary); color: #fff; }
+  .level-tab.done .lvl-num { background: var(--success); color: #052e16; }
+
+  /* Основной контейнер */
+  main {
+    max-width: 1240px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 24px;
+    flex: 1;
+  }
+  .screen { display: none; animation: fadeIn 0.25s ease; }
+  .screen.active { display: block; }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .card-sub {
+    color: var(--text-muted);
+    font-size: 14px;
+    margin-bottom: 16px;
+  }
+
+  /* Бейджи попыток */
+  .attempts-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: #fcd34d;
+  }
+  .attempts-pill.zero {
+    background: var(--danger-bg);
+    border-color: rgba(239, 68, 68, 0.45);
+    color: #fca5a5;
+  }
+  .attempts-pill.solved {
+    background: var(--success-bg);
+    border-color: rgba(16, 185, 129, 0.45);
+    color: #6ee7b7;
+  }
+
+  /* Таблицы */
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg-input);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th, td {
+    padding: 8px 11px;
+    text-align: left;
+    border-bottom: 1px solid #1e293b;
+  }
+  th {
+    background: #162036;
+    color: #93c5fd;
+    font-weight: 700;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr.highlight-danger td { background: rgba(239, 68, 68, 0.22); color: #fecaca; }
+  tr.highlight-warn td { background: rgba(245, 158, 11, 0.22); color: #fde68a; }
+  tr.highlight-ok td { background: rgba(16, 185, 129, 0.18); color: #a7f3d0; }
+
+  /* Уведомления и подсказки */
+  .alert {
+    padding: 13px 15px;
+    border-radius: 10px;
+    font-size: 13.5px;
+    margin-top: 12px;
+    border: 1px solid transparent;
+  }
+  .alert-info { background: rgba(59, 130, 246, 0.14); border-color: rgba(59, 130, 246, 0.35); color: #bfdbfe; }
+  .alert-success { background: var(--success-bg); border-color: rgba(16, 185, 129, 0.4); color: #a7f3d0; }
+  .alert-warning { background: var(--warning-bg); border-color: rgba(245, 158, 11, 0.4); color: #fde68a; }
+  .alert-danger { background: var(--danger-bg); border-color: rgba(239, 68, 68, 0.4); color: #fecaca; }
+
+  /* Уровень 2: Сортировщик полей 3НФ */
+  .pool-box {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 14px;
+    background: var(--bg-input);
+    border: 1px dashed #475569;
+    border-radius: 10px;
+    min-height: 60px;
+    margin-bottom: 18px;
+  }
+  .chip {
+    background: #1e293b;
+    border: 1px solid #475569;
+    color: #e2e8f0;
+    padding: 6px 11px;
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .chip:hover { border-color: var(--primary); transform: translateY(-1px); }
+  .chip.selected {
+    background: var(--primary);
+    border-color: #93c5fd;
+    color: #fff;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.35);
+  }
+  .chip code {
+    font-family: var(--mono);
+    font-weight: 700;
+    color: #93c5fd;
+  }
+  .chip.selected code { color: #fff; }
+
+  .entities-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 12px;
+  }
+  .entity-box {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    min-height: 125px;
+    display: flex;
+    flex-direction: column;
+  }
+  .entity-box:hover { border-color: var(--primary); }
+  .entity-box.target-ready {
+    border-style: dashed;
+    border-color: #60a5fa;
+    background: rgba(59, 130, 246, 0.06);
+  }
+  .entity-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #1e293b;
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+  }
+  .entity-name { font-family: var(--mono); font-weight: 700; font-size: 13px; color: #60a5fa; }
+  .entity-ru { font-size: 12px; color: var(--text-muted); }
+  .entity-fields { display: flex; flex-wrap: wrap; gap: 5px; }
+  .placed-tag {
+    background: rgba(16, 185, 129, 0.15);
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    color: #a7f3d0;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 3px 7px;
+    border-radius: 5px;
+  }
+  .pk-tag {
+    background: rgba(245, 158, 11, 0.15);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    color: #fcd34d;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 3px 7px;
+    border-radius: 5px;
+  }
+
+  /* Варианты ответов в тестах */
+  .options-list { display: flex; flex-direction: column; gap: 9px; margin-top: 12px; }
+  .option-btn {
+    text-align: left;
+    background: #0f172a;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 11px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 13.5px;
+    transition: all 0.15s;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .option-btn:hover:not(:disabled) { border-color: var(--primary); background: #131d33; }
+  .option-btn:disabled { cursor: not-allowed; opacity: 0.72; }
+  .option-btn.correct { border-color: var(--success); background: var(--success-bg); opacity: 1; }
+  .option-btn.wrong { border-color: var(--danger); background: var(--danger-bg); }
+  .option-btn code {
+    font-family: var(--mono);
+    background: rgba(255,255,255,0.06);
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: #93c5fd;
+    word-break: break-word;
+  }
+
+  /* Уровень 3: Визуализации SQL-сценариев */
+  .pattern-card {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 18px;
+  }
+  .pattern-card.locked-card {
+    border-color: rgba(239, 68, 68, 0.45);
+  }
+  .pattern-card.solved-card {
+    border-color: rgba(16, 185, 129, 0.45);
+  }
+  .pattern-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .viz-box {
+    background: #070d19;
+    border: 1px solid #1e293b;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 10px 0 12px 0;
+  }
+  .viz-caption {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #60a5fa;
+    font-weight: 700;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .viz-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    align-items: center;
+  }
+  @media (max-width: 760px) {
+    .viz-grid-2 { grid-template-columns: 1fr; }
+  }
+  .pipe-flow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .pipe-step {
+    background: #131c31;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 12px;
+    flex: 1;
+    min-width: 115px;
+  }
+  .pipe-step strong { display: block; font-family: var(--mono); color: #93c5fd; font-size: 12px; }
+  .pipe-step.active-where { border-color: #ef4444; background: rgba(239, 68, 68, 0.14); }
+  .pipe-step.active-having { border-color: #10b981; background: rgba(16, 185, 129, 0.16); }
+  .pipe-arrow { color: #64748b; font-weight: 800; font-size: 14px; }
+
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+    font-size: 12.5px;
+  }
+  .bar-label { width: 175px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { flex: 1; background: #131c31; height: 18px; border-radius: 6px; overflow: hidden; border: 1px solid #1e293b; }
+  .bar-fill { height: 100%; background: #3b82f6; display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; font-size: 11px; font-weight: 700; color: #fff; font-family: var(--mono); }
+  .bar-fill.top { background: #10b981; color: #052e16; }
+  .bar-fill.wrong-pick { background: #ef4444; color: #fff; }
+  .limit-divider {
+    border-top: 2px dashed #f59e0b;
+    margin: 8px 0;
+    position: relative;
+    text-align: right;
+  }
+  .limit-divider span {
+    background: #070d19;
+    color: #fcd34d;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 0 6px;
+    position: relative;
+    top: -10px;
+  }
+
+  .cooldown-bar {
+    font-size: 12.5px;
+    color: #fcd34d;
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    padding: 7px 12px;
+    border-radius: 8px;
+    margin-top: 8px;
+    display: inline-block;
+  }
+
+  /* Уровень 4: Живая SQL-песочница */
+  .lab-layout {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 900px) {
+    .lab-layout { grid-template-columns: 1fr; }
+  }
+  .schema-panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    height: fit-content;
+  }
+  .schema-tbl-btn {
+    width: 100%;
+    text-align: left;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 8px;
+    margin-bottom: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .schema-tbl-btn:hover, .schema-tbl-btn.active {
+    border-color: var(--primary);
+    background: rgba(59, 130, 246, 0.14);
+  }
+  .schema-tbl-btn code { font-family: var(--mono); color: #60a5fa; font-weight: 700; }
+
+  .sql-editor {
+    width: 100%;
+    min-height: 135px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: #38bdf8;
+    font-family: var(--mono);
+    font-size: 14px;
+    padding: 14px;
+    resize: vertical;
+    line-height: 1.5;
+  }
+  .sql-editor:focus { outline: none; border-color: var(--primary); }
+  .kw-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 10px 0;
+  }
+  .kw-chip {
+    background: #162036;
+    border: 1px solid #334155;
+    color: #cbd5e1;
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .kw-chip:hover { border-color: var(--primary); color: #fff; }
+
+  .mission-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .mission-pill {
+    padding: 6px 11px;
+    border-radius: 8px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .mission-pill.active { border-color: var(--primary); color: #fff; background: rgba(59, 130, 246, 0.2); }
+  .mission-pill.solved { border-color: var(--success); color: #6ee7b7; }
+
+  /* Модальное окно шпаргалки */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.8);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    max-width: 920px;
+    width: 100%;
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: 24px;
+  }
+  .cheat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .cheat-item {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .cheat-item h4 { color: #60a5fa; font-size: 14px; margin-bottom: 4px; }
+  .cheat-item p { font-size: 12.5px; color: var(--text-muted); }
+  .cheat-item pre {
+    margin-top: 8px;
+    background: #060b16;
+    padding: 8px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: #a7f3d0;
+    overflow-x: auto;
+  }
+
+  .cert-box {
+    background: linear-gradient(135deg, #172554, #1e1b4b);
+    border: 2px solid #60a5fa;
+    border-radius: 16px;
+    padding: 24px;
+    text-align: center;
+    margin-top: 16px;
+  }
+  input[type="text"].std-input {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-logo">3NF</div>
+    <div>
+      <h1>Интерактивный тренажёр: 3НФ и SQL-запросы</h1>
+      <span>Лабораторная работа №5 • Фабрика спецодежды «СпецТекс» (MySQL / phpMyAdmin)</span>
+    </div>
+  </div>
+  <div class="hud">
+    <div class="badge-xp">⚡ <span id="xp-val">0</span> XP</div>
+    <div class="badge-err" title="Учитывается в итоговой карточке для преподавателя">⚠️ Ошибок: <span id="err-val">0</span></div>
+    <div class="progress-wrap">
+      <span>Прогресс: <strong id="pct-val">0%</strong></span>
+      <div class="progress-bar"><div class="progress-fill" id="pct-bar"></div></div>
+    </div>
+    <button class="btn btn-warning btn-sm" onclick="toggleCheat(true)">📖 Шпаргалка 3НФ и SQL</button>
+    <button class="btn btn-sm" onclick="resetProgress()" title="Сбросить прогресс для нового студента">↺ Сброс</button>
+  </div>
+</header>
+
+<nav class="level-nav" id="level-nav">
+  <button class="level-tab active" data-lvl="1" onclick="goLevel(1)"><span class="lvl-num">1</span> Зачем делить Excel? (Аномалии)</button>
+  <button class="level-tab" data-lvl="2" onclick="goLevel(2)"><span class="lvl-num">2</span> Конструктор 3НФ (Поля и связи)</button>
+  <button class="level-tab" data-lvl="3" onclick="goLevel(3)"><span class="lvl-num">3</span> Какой SQL выбрать? (Схемы + Попытки)</button>
+  <button class="level-tab" data-lvl="4" onclick="goLevel(4)"><span class="lvl-num">4</span> SQL-Песочница «СпецТекс» (8 миссий)</button>
+  <button class="level-tab" data-lvl="5" onclick="goLevel(5)"><span class="lvl-num">5</span> Экзаменационный блиц</button>
+</nav>
+
+<main>
+  <!-- ==================== УРОВЕНЬ 1 ==================== -->
+  <section class="screen active" id="screen-1">
+    <div class="card">
+      <div class="card-title">🕵️ Уровень 1. Почему «плоский» Excel ломает базу данных?</div>
+      <div class="card-sub">
+        В Excel удобно смотреть на одну большую таблицу глазами. Но когда в компании 10 000 заказов, одна таблица превращается в кошмар.
+        <strong>Нажми на все 3 реальные ситуации из жизни фабрики «СпецТекс»</strong>, чтобы увидеть, что сломается:
+      </div>
+
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+        <button class="btn btn-warning" id="anom-btn-1" onclick="triggerAnomaly(1)">1️⃣ У клиента сменился телефон</button>
+        <button class="btn btn-danger" id="anom-btn-2" onclick="triggerAnomaly(2)">2️⃣ Отменили единственный заказ ЗП-003</button>
+        <button class="btn btn-primary" id="anom-btn-3" onclick="triggerAnomaly(3)">3️⃣ Пошили новую модель «Буран», но заказов ещё нет</button>
+      </div>
+
+      <div class="table-wrap">
+        <table id="excel-table">
+          <thead>
+            <tr>
+              <th>№ Заказа</th>
+              <th>Дата</th>
+              <th>Клиент</th>
+              <th>Телефон клиента</th>
+              <th>Изделие</th>
+              <th>Цена</th>
+              <th>Кол-во</th>
+            </tr>
+          </thead>
+          <tbody id="excel-tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="anom-feedback"></div>
+    </div>
+
+    <div class="card" id="lvl1-quiz-card" style="display:none;">
+      <div class="card-title">
+        <span>🎯 Мини-проверка Уровня 1</span>
+        <span class="attempts-pill" id="lvl1-att-pill">❤️ Попыток: 2 / 2</span>
+      </div>
+      <div class="card-sub">Ответь на вопрос, чтобы закрепить главное правило 3-й нормальной формы и открыть Уровень 2:</div>
+      <p><strong>В заказе <code>ЗП-001</code> клиент берёт 10 курток «Север» и 10 полукомбинезонов «Мастер». Почему нельзя хранить заказ в одной таблице <code>orders</code> без второй таблицы <code>order_items</code>?</strong></p>
+      <div class="options-list" id="lvl1-options">
+        <button class="option-btn" onclick="checkLvl1Quiz(0, this)"><span>А)</span> Потому что MySQL запрещает создавать таблицы длиннее 5 столбцов.</button>
+        <button class="option-btn" onclick="checkLvl1Quiz(1, this)"><span>Б)</span> Потому что дата заказа, клиент и статус продублируются в двух строках (нарушение 3НФ), а номер заказа перестанет быть уникальным.</button>
+        <button class="option-btn" onclick="checkLvl1Quiz(2, this)"><span>В)</span> Потому что в phpMyAdmin нельзя считать сумму чисел.</button>
+      </div>
+      <div id="lvl1-quiz-msg"></div>
+    </div>
+  </section>
+
+  <!-- ==================== УРОВЕНЬ 2 ==================== -->
+  <section class="screen" id="screen-2">
+    <div class="card">
+      <div class="card-title">
+        <span>🧱 Уровень 2. Главный секрет 3НФ: «Каждое поле — на своём месте»</span>
+        <span class="attempts-pill" id="lvl2-err-pill">Ошибок расстановки: 0</span>
+      </div>
+      <div class="card-sub">
+        Запомни железное правило проектирования таблиц: <strong>поле кладётся в ту таблицу, от первичного ключа (<code>id</code>) которой оно зависит напрямую</strong>.<br>
+        • Телефон зависит от <em>Клиента</em> → в <code>customers</code>.<br>
+        • Количество штук зависит сразу от <em>Заказа</em> и <em>Изделия</em> → в связующую таблицу <code>order_items</code>!<br>
+        <strong>Задание 2А:</strong> Кликни на поле из общего списка сверху, а затем кликни на правильную таблицу снизу (рассели все 16 полей):
+      </div>
+
+      <div class="pool-box" id="field-pool"></div>
+      <div id="sorter-feedback" style="margin-bottom:12px;"></div>
+      <div class="entities-grid" id="entities-grid"></div>
+    </div>
+
+    <div class="card" id="lvl2-fk-card" style="display:none;">
+      <div class="card-title">🔗 Задание 2Б. Как таблицы связываются (FOREIGN KEY и защита от удаления)</div>
+      <div class="card-sub">На каждый вопрос даётся <strong>2 попытки</strong> — выбирай осознанно:</div>
+      <div id="fk-questions"></div>
+    </div>
+  </section>
+
+  <!-- ==================== УРОВЕНЬ 3 ==================== -->
+  <section class="screen" id="screen-3">
+    <div class="card">
+      <div class="card-title">🧭 Уровень 3. Какой SQL-запрос писать в какой ситуации?</div>
+      <div class="card-sub">
+        Изучи <strong>наглядную схему работы запроса</strong> в каждой карточке и выбери правильный SQL.<br>
+        ⚠️ <strong>Защита от угадывания:</strong> на каждую карточку даётся <strong>2 попытки</strong>. При ошибке включается пауза 3 сек на разбор схемы, а если попытки кончатся — карточку придётся перерешать заново (с перемешанными вариантами и уменьшенной наградой).
+      </div>
+      <div id="pattern-container"></div>
+    </div>
+  </section>
+
+  <!-- ==================== УРОВЕНЬ 4 ==================== -->
+  <section class="screen" id="screen-4">
+    <div class="lab-layout">
+      <!-- Левая панель: Инспектор базы данных -->
+      <aside class="schema-panel">
+        <div style="font-weight:700; font-size:14px; margin-bottom:4px;">🗄️ База <code>spetsteks_db</code></div>
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">Нажми на таблицу, чтобы посмотреть её строки и ключи:</div>
+        <div id="schema-btn-list"></div>
+        <div id="schema-preview" style="margin-top:12px;"></div>
+      </aside>
+
+      <!-- Правая панель: Миссии и SQL-редактор -->
+      <div>
+        <div class="card">
+          <div class="card-title">💻 Уровень 4. Живой SQL-практикум «СпецТекс»</div>
+          <div class="card-sub">Выбирай миссию по порядку, пиши реальный SQL-запрос и нажимай <strong>«▶ Выполнить и проверить»</strong>:</div>
+
+          <div class="mission-pills" id="mission-pills"></div>
+
+          <div id="mission-box" style="background:var(--bg-input); border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:12px;"></div>
+
+          <div class="kw-bar">
+            <button class="kw-chip" onclick="insertSql('SELECT ')">SELECT</button>
+            <button class="kw-chip" onclick="insertSql('FROM ')">FROM</button>
+            <button class="kw-chip" onclick="insertSql('INNER JOIN  ON ')">INNER JOIN</button>
+            <button class="kw-chip" onclick="insertSql('LEFT JOIN  ON ')">LEFT JOIN</button>
+            <button class="kw-chip" onclick="insertSql('WHERE ')">WHERE</button>
+            <button class="kw-chip" onclick="insertSql('IS NULL')">IS NULL</button>
+            <button class="kw-chip" onclick="insertSql('LIKE \'%...%\'')">LIKE</button>
+            <button class="kw-chip" onclick="insertSql('GROUP BY ')">GROUP BY</button>
+            <button class="kw-chip" onclick="insertSql('HAVING ')">HAVING</button>
+            <button class="kw-chip" onclick="insertSql('ORDER BY  DESC')">ORDER BY DESC</button>
+            <button class="kw-chip" onclick="insertSql('SUM()')">SUM()</button>
+            <button class="kw-chip" onclick="insertSql('COUNT(*)')">COUNT(*)</button>
+          </div>
+
+          <textarea class="sql-editor" id="sql-input" placeholder="Напиши SQL-запрос здесь... Например: SELECT * FROM customers;"></textarea>
+
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; align-items:center;">
+            <button class="btn btn-success" onclick="runStudentSql()">▶ Выполнить и проверить</button>
+            <button class="btn btn-warning" onclick="showNextHint()">💡 Подсказка (<span id="hint-step">0</span>/3)</button>
+            <button class="btn btn-sm" onclick="clearSql()">Очистить</button>
+          </div>
+
+          <div id="hint-box"></div>
+          <div id="sql-feedback"></div>
+          <div id="sql-result-wrap" style="margin-top:14px;"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== УРОВЕНЬ 5 ==================== -->
+  <section class="screen" id="screen-5">
+    <div class="card">
+      <div class="card-title">🏆 Уровень 5. Экзаменационный блиц (10 вопросов, по 1 попытке)</div>
+      <div class="card-sub">Пройди финальный тест без шпаргалок — в конце сформируется карточка результата с учётом всех попыток и ошибок для сдачи преподавателю!</div>
+      <div id="blitz-container"></div>
+    </div>
+  </section>
+</main>
+
+<!-- Модальное окно шпаргалки -->
+<div class="modal-backdrop" id="cheat-modal" onclick="if(event.target===this)toggleCheat(false)">
+  <div class="modal-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h3>📖 Шпаргалка: Как думать при проектировании 3НФ и написании SQL</h3>
+      <button class="btn btn-sm" onclick="toggleCheat(false)">✕ Закрыть</button>
+    </div>
+    <div class="alert alert-info" style="margin-top:0; margin-bottom:14px;">
+      <strong>Алгоритм создания любой таблицы в 3НФ (3 шага):</strong><br>
+      1. Выдели отдельные сущности (объекты реального мира: Клиент, Товар, Материал, Цех, Мастер).<br>
+      2. Если у одного документа много строк (как в чеке магазина: 1 заказ → много товаров), разрежь его на <strong>«шапку»</strong> (<code>orders</code>) и <strong>«состав»</strong> (<code>order_items</code>).<br>
+      3. Вместо повторения текста поставь числовой внешний ключ <code>..._id</code> (<code>customer_id</code>, <code>product_id</code>).
+    </div>
+    <div class="cheat-grid">
+      <div class="cheat-item">
+        <h4>1. Пустота в SQL — только IS NULL</h4>
+        <p>Сравнение <code>WHERE inn = NULL</code> всегда даёт пустоту! Используй <code>IS NULL</code> или <code>IS NOT NULL</code>.</p>
+        <pre>SELECT name FROM customers
+WHERE inn IS NULL;</pre>
+      </div>
+      <div class="cheat-item">
+        <h4>2. Обычная склейка таблиц — INNER JOIN</h4>
+        <p>Берёт только те строки, у которых есть пара в обеих таблицах (например, заказ + его клиент).</p>
+        <pre>SELECT o.order_number, c.name
+FROM orders o
+INNER JOIN customers c
+  ON o.customer_id = c.id;</pre>
+      </div>
+      <div class="cheat-item">
+        <h4>3. Найти «тех, у кого НЕТ» — LEFT JOIN</h4>
+        <p>Берёт ВСЕХ из левой таблицы, а у кого нет пары справа — ставит <code>NULL</code>.</p>
+        <pre>SELECT c.name
+FROM customers c
+LEFT JOIN orders o
+  ON c.id = o.customer_id
+WHERE o.id IS NULL;</pre>
+      </div>
+      <div class="cheat-item">
+        <h4>4. Считаем по группам — GROUP BY</h4>
+        <p>Всё, что написано в <code>SELECT</code> рядом с <code>SUM()</code> или <code>COUNT()</code>, обязано быть в <code>GROUP BY</code>!</p>
+        <pre>SELECT order_id, SUM(quantity)
+FROM order_items
+GROUP BY order_id;</pre>
+      </div>
+      <div class="cheat-item">
+        <h4>5. WHERE против HAVING</h4>
+        <p><code>WHERE</code> фильтрует обычные строки <strong>ДО</strong> подсчёта <code>SUM/COUNT</code>. <code>HAVING</code> фильтрует уже готовые суммы <strong>ПОСЛЕ</strong> <code>GROUP BY</code>.</p>
+        <pre>SELECT order_id, SUM(quantity) AS s
+FROM order_items
+GROUP BY order_id
+HAVING s > 15;</pre>
+      </div>
+      <div class="cheat-item">
+        <h4>6. Типы данных на зачёте</h4>
+        <p>• Деньги → <code>DECIMAL(10,2)</code> (не <code>FLOAT</code>!)<br>
+           • ИНН и телефон → <code>VARCHAR</code> (чтобы не пропал первый ноль <code>0278...</code>)<br>
+           • Движок таблиц → <code>InnoDB</code> (ради <code>FOREIGN KEY</code>).</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== БАЗА ДАННЫХ ФАБРИКИ «СПЕЦТЕКС» (10 ТАБЛИЦ) ====================
+const DB = {
+  workshops: [
+    { id: 1, title: 'Цех №1 (Раскройный участок)' },
+    { id: 2, title: 'Цех №2 (Пошив спецодежды)' }
+  ],
+  masters: [
+    { id: 1, full_name: 'Морозова Е.В.' },
+    { id: 2, full_name: 'Сабирова Л.Н.' }
+  ],
+  statuses: [
+    { id: 1, title: 'Новый' },
+    { id: 2, title: 'В производстве' },
+    { id: 3, title: 'Выполнен' },
+    { id: 4, title: 'В работе' },
+    { id: 5, title: 'Завершён' }
+  ],
+  customers: [
+    { id: 1, name: 'ООО «НефтеХимСервис»', inn: '0278114455', phone: '+7(8555)39-14-20', address: 'г. Нижнекамск, Промзона, ул. Индустриальная, 7', email: 'snab@neftehimservice.ru', client_type: 'Юр. лицо' },
+    { id: 2, name: 'ИП Галеев Р.М.', inn: '165109384721', phone: '08555449911', address: 'г. Нижнекамск, пр. Строителей, 31', email: 'galeev.rm@mail.ru', client_type: 'ИП' },
+    { id: 3, name: 'ООО «КамаТрансАвто»', inn: '1650887766', phone: '+7(8552)54-80-12', address: 'г. Набережные Челны, Казанский пр., 114', email: 'zakup@kamatrans.ru', client_type: 'Юр. лицо' },
+    { id: 4, name: 'Кузнецов Артур Владимирович', inn: null, phone: '+7(917)882-19-45', address: 'г. Казань, ул. Декабристов, 85', email: 'kuznetsov.av@yandex.ru', client_type: 'Физ. лицо' },
+    { id: 5, name: 'ООО «СтройАльянс»', inn: '0163445566', phone: '+7(843)215-60-90', address: 'г. Казань, ул. Аделя Кутуя, 16', email: 'info@stroyalyans116.ru', client_type: 'Юр. лицо' }
+  ],
+  materials: [
+    { id: 1, code: 'M-01', title: 'Ткань смесовая «Грета»', unit: 'м', price: 320.00 },
+    { id: 2, code: 'M-02', title: 'Утеплитель «Синтепон 200»', unit: 'м', price: 190.00 },
+    { id: 3, code: 'M-03', title: 'Молния тракторная 75 см', unit: 'шт', price: 110.00 },
+    { id: 4, code: 'M-04', title: 'Лента светоотражающая 50 мм', unit: 'м', price: 65.00 },
+    { id: 5, code: 'M-05', title: 'Нитки армированные (бобина)', unit: 'шт', price: 95.00 },
+    { id: 6, code: 'M-06', title: 'Фурнитура (кнопки/липучки компл.)', unit: 'компл', price: 140.00 }
+  ],
+  products: [
+    { id: 1, code: 'P-01', title: 'Куртка рабочая утеплённая «Север»', unit: 'шт', price: 4200.00 },
+    { id: 2, code: 'P-02', title: 'Полукомбинезон рабочий «Мастер»', unit: 'шт', price: 2600.00 },
+    { id: 3, code: 'P-03', title: 'Жилет сигнальный «Трасса»', unit: 'шт', price: 1150.00 },
+    { id: 4, code: 'P-04', title: 'Костюм сварщика «Огнеупор»', unit: 'шт', price: 6800.00 }
+  ],
+  specifications: [
+    { id: 1, product_id: 1, material_id: 1, qty_per_unit: 2.8 },
+    { id: 2, product_id: 1, material_id: 2, qty_per_unit: 2.5 },
+    { id: 3, product_id: 1, material_id: 3, qty_per_unit: 1.0 },
+    { id: 4, product_id: 1, material_id: 4, qty_per_unit: 3.0 },
+    { id: 5, product_id: 1, material_id: 5, qty_per_unit: 1.0 },
+    { id: 6, product_id: 1, material_id: 6, qty_per_unit: 1.0 },
+    { id: 7, product_id: 2, material_id: 1, qty_per_unit: 2.2 },
+    { id: 8, product_id: 2, material_id: 3, qty_per_unit: 1.0 },
+    { id: 9, product_id: 2, material_id: 4, qty_per_unit: 2.0 },
+    { id: 10, product_id: 2, material_id: 5, qty_per_unit: 1.0 },
+    { id: 11, product_id: 2, material_id: 6, qty_per_unit: 1.0 },
+    { id: 12, product_id: 3, material_id: 1, qty_per_unit: 1.1 },
+    { id: 13, product_id: 3, material_id: 3, qty_per_unit: 1.0 },
+    { id: 14, product_id: 3, material_id: 4, qty_per_unit: 2.5 },
+    { id: 15, product_id: 3, material_id: 5, qty_per_unit: 0.5 },
+    { id: 16, product_id: 4, material_id: 1, qty_per_unit: 4.5 },
+    { id: 17, product_id: 4, material_id: 2, qty_per_unit: 3.0 },
+    { id: 18, product_id: 4, material_id: 4, qty_per_unit: 4.0 },
+    { id: 19, product_id: 4, material_id: 5, qty_per_unit: 2.0 },
+    { id: 20, product_id: 4, material_id: 6, qty_per_unit: 2.0 }
+  ],
+  orders: [
+    { id: 1, order_number: 'ЗП-001', order_date: '2026-12-01', customer_id: 1, status_id: 2 },
+    { id: 2, order_number: 'ЗП-002', order_date: '2026-12-03', customer_id: 2, status_id: 3 },
+    { id: 3, order_number: 'ЗП-003', order_date: '2026-12-05', customer_id: 4, status_id: 1 },
+    { id: 4, order_number: 'ЗП-004', order_date: '2026-12-06', customer_id: 3, status_id: 2 }
+  ],
+  order_items: [
+    { id: 1, order_id: 1, product_id: 1, quantity: 10 },
+    { id: 2, order_id: 1, product_id: 2, quantity: 10 },
+    { id: 3, order_id: 2, product_id: 3, quantity: 25 },
+    { id: 4, order_id: 2, product_id: 1, quantity: 5 },
+    { id: 5, order_id: 3, product_id: 4, quantity: 2 },
+    { id: 6, order_id: 3, product_id: 3, quantity: 4 },
+    { id: 7, order_id: 4, product_id: 4, quantity: 6 },
+    { id: 8, order_id: 4, product_id: 2, quantity: 8 }
+  ],
+  production: [
+    { id: 1, batch_number: 'ПР-001', start_date: '2026-12-02', order_id: 1, workshop_id: 1, master_id: 1, plan_date: '2026-12-12', status_id: 4 },
+    { id: 2, batch_number: 'ПР-002', start_date: '2026-12-04', order_id: 2, workshop_id: 2, master_id: 2, plan_date: '2026-12-09', status_id: 5 },
+    { id: 3, batch_number: 'ПР-003', start_date: '2026-12-07', order_id: 4, workshop_id: 2, master_id: 2, plan_date: '2026-12-18', status_id: 4 }
+  ]
+};
+
+const TABLE_META = {
+  customers: { ru: 'Заказчики', keys: 'PK: id | UNIQUE: inn' },
+  products: { ru: 'Продукция', keys: 'PK: id | UNIQUE: code' },
+  materials: { ru: 'Материалы', keys: 'PK: id | UNIQUE: code' },
+  workshops: { ru: 'Цехи', keys: 'PK: id' },
+  masters: { ru: 'Мастера смены', keys: 'PK: id' },
+  statuses: { ru: 'Статусы', keys: 'PK: id' },
+  specifications: { ru: 'Спецификации', keys: 'PK: id | FK: product_id, material_id' },
+  orders: { ru: 'Заказы (шапка)', keys: 'PK: id | FK: customer_id, status_id' },
+  order_items: { ru: 'Состав заказа', keys: 'PK: id | FK: order_id, product_id' },
+  production: { ru: 'Производство', keys: 'PK: id | FK: order_id, workshop_id, master_id, status_id' }
+};
+
+// ==================== СОСТОЯНИЕ И ПРОГРЕСС ====================
+let state = {
+  xp: 0,
+  mistakes: 0,
+  lvl1Anoms: [false, false, false],
+  lvl1AttemptsLeft: 2,
+  lvl1Done: false,
+  lvl2Placed: [],
+  lvl2SorterMistakes: 0,
+  lvl2FkDone: [false, false, false],
+  lvl2FkAttempts: [2, 2, 2],
+  lvl2Done: false,
+  lvl3Done: [false, false, false, false, false, false],
+  lvl3Attempts: [2, 2, 2, 2, 2, 2],
+  lvl3WrongOpt: [-1, -1, -1, -1, -1, -1],
+  lvl3Penalty: [false, false, false, false, false, false],
+  lvl4Solved: [],
+  lvl5Answers: {},
+  lvl5Done: false
+};
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem('spetsteks_trainer_v3');
+    if (saved) state = Object.assign(state, JSON.parse(saved));
+  } catch (e) {}
+}
+function saveState() {
+  try { localStorage.setItem('spetsteks_trainer_v3', JSON.stringify(state)); } catch (e) {}
+  updateHud();
+}
+function resetProgress() {
+  if (!confirm('Сбросить весь прогресс тренажёра?')) return;
+  localStorage.removeItem('spetsteks_trainer_v3');
+  location.reload();
+}
+function addXp(pts) {
+  state.xp += pts;
+  saveState();
+}
+function recordMistake() {
+  state.mistakes += 1;
+  saveState();
+}
+function updateHud() {
+  document.getElementById('xp-val').textContent = state.xp;
+  document.getElementById('err-val').textContent = state.mistakes;
+  const totalTasks = 1 + 1 + 6 + 8 + 10; // 26 контрольных точек
+  const doneCount =
+    (state.lvl1Done ? 1 : 0) +
+    (state.lvl2Done ? 1 : 0) +
+    state.lvl3Done.filter(Boolean).length +
+    state.lvl4Solved.length +
+    Object.keys(state.lvl5Answers).length;
+  const pct = Math.min(100, Math.round((doneCount / totalTasks) * 100));
+  document.getElementById('pct-val').textContent = pct + '%';
+  document.getElementById('pct-bar').style.width = pct + '%';
+
+  document.querySelectorAll('.level-tab').forEach(btn => {
+    const l = Number(btn.dataset.lvl);
+    let isDone = false;
+    if (l === 1) isDone = state.lvl1Done;
+    if (l === 2) isDone = state.lvl2Done;
+    if (l === 3) isDone = state.lvl3Done.every(Boolean);
+    if (l === 4) isDone = state.lvl4Solved.length === MISSIONS.length;
+    if (l === 5) isDone = state.lvl5Done;
+    btn.classList.toggle('done', isDone);
+  });
+}
+
+function goLevel(num) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + num).classList.add('active');
+  document.querySelectorAll('.level-tab').forEach(t => t.classList.toggle('active', Number(t.dataset.lvl) === num));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function toggleCheat(open) {
+  document.getElementById('cheat-modal').classList.toggle('open', open);
+}
+
+// ==================== УРОВЕНЬ 1: АНОМАЛИИ ПЛОСКОЙ ТАБЛИЦЫ ====================
+const EXCEL_ROWS = [
+  { ord: 'ЗП-001', dt: '2026-12-01', cust: 'ООО «НефтеХимСервис»', phone: '+7(8555)39-14-20', prod: 'Куртка «Север»', price: '4200.00', qty: '10' },
+  { ord: 'ЗП-001', dt: '2026-12-01', cust: 'ООО «НефтеХимСервис»', phone: '+7(8555)39-14-20', prod: 'Полукомбинезон «Мастер»', price: '2600.00', qty: '10' },
+  { ord: 'ЗП-002', dt: '2026-12-03', cust: 'ИП Галеев Р.М.', phone: '08555449911', prod: 'Жилет «Трасса»', price: '1150.00', qty: '25' },
+  { ord: 'ЗП-003', dt: '2026-12-05', cust: 'Кузнецов А.В.', phone: '+7(917)882-19-45', prod: 'Костюм «Огнеупор»', price: '6800.00', qty: '2' }
+];
+
+function renderExcelTable(mode = 0) {
+  const tb = document.getElementById('excel-tbody');
+  let html = '';
+  EXCEL_ROWS.forEach((r, idx) => {
+    let cls = '';
+    let phone = r.phone;
+    if (mode === 1 && idx === 0) { cls = 'highlight-warn'; phone = '+7(8555)99-00-11 (НОВЫЙ)'; }
+    if (mode === 1 && idx === 1) { cls = 'highlight-danger'; phone = '+7(8555)39-14-20 (ЗАБЫЛИ!)'; }
+    if (mode === 2 && idx === 3) { cls = 'highlight-danger'; }
+    html += `<tr class="${cls}">
+      <td>${r.ord}</td><td>${r.dt}</td><td>${r.cust}</td><td>${phone}</td>
+      <td>${r.prod}</td><td>${r.price}</td><td>${r.qty}</td>
+    </tr>`;
+  });
+  if (mode === 3) {
+    html += `<tr class="highlight-warn">
+      <td><em>NULL (нет заказа!)</em></td><td><em>NULL</em></td><td><em>NULL</em></td><td><em>NULL</em></td>
+      <td>Куртка «Буран» (НОВАЯ)</td><td>5100.00</td><td><em>NULL</em></td>
+    </tr>`;
+  }
+  tb.innerHTML = html;
+}
+
+function triggerAnomaly(num) {
+  renderExcelTable(num);
+  if (!state.lvl1Anoms[num - 1]) {
+    state.lvl1Anoms[num - 1] = true;
+    addXp(10);
+  }
+  const msgs = {
+    1: `<div class="alert alert-warning"><strong>⚠️ Аномалия обновления (Update Anomaly):</strong> «ООО «НефтеХимСервис»» повторяется в каждой строке заказа. Менеджер обновил телефон в 1-й строке и забыл во 2-й. Теперь в базе два разных телефона одного клиента! <strong>Решение в 3НФ:</strong> вынести клиентов в таблицу <code>customers</code> и хранить телефон ровно 1 раз.</div>`,
+    2: `<div class="alert alert-danger"><strong>💥 Аномалия удаления (Delete Anomaly):</strong> Клиент Кузнецов А.В. отменил единственный заказ <code>ЗП-003</code>. Удалив эту строку из Excel, мы навсегда потеряли его телефон и адрес! <strong>Решение в 3НФ:</strong> клиент живёт в <code>customers</code> независимо от заказов в <code>orders</code>.</div>`,
+    3: `<div class="alert alert-info"><strong>🚫 Аномалия вставки (Insert Anomaly):</strong> Технологи сшили новую куртку «Буран», но её ещё никто не купил. В плоскую таблицу её нельзя добавить без пустых дырок (<code>NULL</code>) вместо номера заказа! <strong>Решение в 3НФ:</strong> каталог изделий хранится отдельно в <code>products</code>.</div>`
+  };
+  document.getElementById('anom-feedback').innerHTML = msgs[num];
+  if (state.lvl1Anoms.every(Boolean)) {
+    document.getElementById('lvl1-quiz-card').style.display = 'block';
+    updateLvl1Pill();
+  }
+}
+
+function updateLvl1Pill() {
+  const pill = document.getElementById('lvl1-att-pill');
+  if (!pill) return;
+  if (state.lvl1Done) {
+    pill.className = 'attempts-pill solved';
+    pill.textContent = '✅ Решено';
+  } else {
+    pill.className = 'attempts-pill' + (state.lvl1AttemptsLeft <= 1 ? ' zero' : '');
+    pill.textContent = `❤️ Попыток: ${state.lvl1AttemptsLeft} / 2`;
+  }
+}
+
+function checkLvl1Quiz(idx, btn) {
+  if (state.lvl1Done || state.lvl1AttemptsLeft <= 0) return;
+  const msg = document.getElementById('lvl1-quiz-msg');
+  document.querySelectorAll('#lvl1-options .option-btn').forEach(b => b.classList.remove('correct'));
+  if (idx === 1) {
+    btn.classList.add('correct');
+    state.lvl1Done = true;
+    addXp(state.lvl1AttemptsLeft === 2 ? 30 : 15);
+    updateLvl1Pill();
+    document.querySelectorAll('#lvl1-options .option-btn').forEach(b => b.disabled = true);
+    msg.innerHTML = `<div class="alert alert-success">✅ <strong>Точно в цель!</strong> Заказ разрезается как чек в магазине: «шапка» уходит в <code>orders</code> (одна строка на заказ), а список товаров — в <code>order_items</code>. <button class="btn btn-primary btn-sm" style="margin-left:10px;" onclick="goLevel(2)">Перейти на Уровень 2 →</button></div>`;
+  } else {
+    recordMistake();
+    state.lvl1AttemptsLeft = Math.max(0, state.lvl1AttemptsLeft - 1);
+    updateLvl1Pill();
+    btn.classList.add('wrong');
+    btn.disabled = true;
+    if (state.lvl1AttemptsLeft === 0) {
+      document.querySelectorAll('#lvl1-options .option-btn').forEach(b => b.disabled = true);
+      msg.innerHTML = `<div class="alert alert-danger">❌ Попытки закончились! Изучи таблицу выше: у заказа <code>ЗП-001</code> две позиции товаров. Нажми <button class="btn btn-sm btn-warning" onclick="resetLvl1Quiz()">↺ Попробовать заново</button></div>`;
+    } else {
+      msg.innerHTML = `<div class="alert alert-danger">❌ Неверно (осталась 1 попытка). Подумай: если у заказа <code>ЗП-001</code> две позиции товаров, то в одной таблице придётся дважды писать дату, клиента и статус!</div>`;
+    }
+  }
+}
+
+function resetLvl1Quiz() {
+  state.lvl1AttemptsLeft = 2;
+  document.querySelectorAll('#lvl1-options .option-btn').forEach(b => { b.classList.remove('correct', 'wrong'); b.disabled = false; });
+  document.getElementById('lvl1-quiz-msg').innerHTML = '';
+  updateLvl1Pill();
+}
+
+// ==================== УРОВЕНЬ 2: КОНСТРУКТОР СУЩНОСТЕЙ И ПОЛЕЙ 3НФ ====================
+const ENTITIES = [
+  { id: 'customers', ru: 'Заказчики' },
+  { id: 'products', ru: 'Продукция' },
+  { id: 'materials', ru: 'Материалы' },
+  { id: 'workshops', ru: 'Цехи' },
+  { id: 'masters', ru: 'Мастера смены' },
+  { id: 'statuses', ru: 'Статусы' },
+  { id: 'orders', ru: 'Заказы (шапка)' },
+  { id: 'order_items', ru: 'Состав заказа' },
+  { id: 'specifications', ru: 'Спецификация' },
+  { id: 'production', ru: 'Производство' }
+];
+
+const FIELDS_POOL = [
+  { id: 'f1', name: 'inn', label: 'ИНН контрагента', target: 'customers', why: 'ИНН — реквизит самого заказчика, он не зависит от конкретных заказов.' },
+  { id: 'f2', name: 'address', label: 'Адрес клиента', target: 'customers', why: 'Адрес принадлежит заказчику (customers).' },
+  { id: 'f3', name: 'client_type', label: 'Тип клиента (Юр/ИП/Физ)', target: 'customers', why: 'Категория контрагента хранится в его карточке customers.' },
+  { id: 'f4', name: 'order_date', label: 'Дата оформления заказа', target: 'orders', why: 'Дата относится ко всему заказу целиком (к «шапке» orders).' },
+  { id: 'f5', name: 'order_number', label: 'Номер заказа (ЗП-001)', target: 'orders', why: 'Уникальный номер документа живёт в «шапке» orders.' },
+  { id: 'f6', name: 'customer_id', label: 'Ссылка на клиента (FK)', target: 'orders', why: 'Вместо повторения названия и ИНН клиента в шапку заказа ставится customer_id.' },
+  { id: 'f7', name: 'quantity', label: 'Кол-во штук в заказе', target: 'order_items', why: 'Количество зависит сразу от ДВУХ вещей: какой это заказ (order_id) и какое изделие (product_id)!' },
+  { id: 'f8', name: 'qty_per_unit', label: 'Норма расхода ткани на 1 шт', target: 'specifications', why: 'Норма расхода связывает конкретное изделие и конкретный материал в таблице specifications.' },
+  { id: 'f9', name: 'material_id', label: 'Ссылка на сырьё (FK)', target: 'specifications', why: 'Спецификация указывает, какой именно материал (material_id) нужен для пошива изделия.' },
+  { id: 'f10', name: 'batch_number', label: 'Номер партии цеха (ПР-001)', target: 'production', why: 'Номер производственной партии относится к заданию для цеха (production).' },
+  { id: 'f11', name: 'plan_date', label: 'Плановая дата пошива', target: 'production', why: 'Срок сдачи партии цехом хранится в production.' },
+  { id: 'f12', name: 'workshop_id', label: 'Ссылка на цех (FK)', target: 'production', why: 'В задании на производство указывается id цеха из справочника workshops.' },
+  { id: 'f13', name: 'master_id', label: 'Ссылка на мастера (FK)', target: 'production', why: 'Ответственный мастер привязывается к партии через master_id.' },
+  { id: 'f14', name: 'full_name', label: 'ФИО мастера смены', target: 'masters', why: 'ФИО мастера хранится один раз в справочнике masters.' },
+  { id: 'f15', name: 'price (отпускная)', label: 'Цена продажи куртки', target: 'products', why: 'Актуальная отпускная цена изделия хранится в каталоге готовой продукции products.' },
+  { id: 'f16', name: 'unit (м / компл)', label: 'Ед. изм. сырья (м, компл)', target: 'materials', why: 'Единица измерения ткани или фурнитуры хранится в справочнике materials.' }
+];
+
+let selectedFieldId = null;
+
+function renderLevel2() {
+  const errPill = document.getElementById('lvl2-err-pill');
+  if (errPill) {
+    errPill.textContent = `Ошибок расстановки: ${state.lvl2SorterMistakes}`;
+    errPill.className = 'attempts-pill' + (state.lvl2SorterMistakes > 0 ? ' zero' : '');
+  }
+
+  const pool = document.getElementById('field-pool');
+  const remaining = FIELDS_POOL.filter(f => !state.lvl2Placed.includes(f.id));
+  if (remaining.length === 0) {
+    pool.innerHTML = `<div style="color:#6ee7b7; font-weight:700;">🎉 Все 16 полей расставлены по своим сущностям! Переходи к заданию 2Б ниже.</div>`;
+  } else {
+    pool.innerHTML = remaining.map(f => `
+      <div class="chip ${selectedFieldId === f.id ? 'selected' : ''}" onclick="selectField('${f.id}')">
+        <code>${f.name}</code> <span>(${f.label})</span>
+      </div>
+    `).join('');
+  }
+
+  const grid = document.getElementById('entities-grid');
+  grid.innerHTML = ENTITIES.map(ent => {
+    const placed = FIELDS_POOL.filter(f => state.lvl2Placed.includes(f.id) && f.target === ent.id);
+    return `
+      <div class="entity-box ${selectedFieldId ? 'target-ready' : ''}" onclick="placeFieldTo('${ent.id}')">
+        <div class="entity-head">
+          <span class="entity-name">${ent.id}</span>
+          <span class="entity-ru">${ent.ru}</span>
+        </div>
+        <div class="entity-fields">
+          <span class="pk-tag">🔑 id (PK)</span>
+          ${placed.map(p => `<span class="placed-tag">${p.name}</span>`).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (remaining.length === 0) {
+    document.getElementById('lvl2-fk-card').style.display = 'block';
+    renderFkQuestions();
+  }
+}
+
+function selectField(fid) {
+  selectedFieldId = (selectedFieldId === fid) ? null : fid;
+  renderLevel2();
+}
+
+function placeFieldTo(entityId) {
+  if (!selectedFieldId) {
+    document.getElementById('sorter-feedback').innerHTML = `<div class="alert alert-info">👆 Сначала нажми на любое поле в рамке сверху, а потом кликни на нужную таблицу!</div>`;
+    return;
+  }
+  const field = FIELDS_POOL.find(f => f.id === selectedFieldId);
+  const fb = document.getElementById('sorter-feedback');
+  if (field.target === entityId) {
+    state.lvl2Placed.push(field.id);
+    selectedFieldId = null;
+    addXp(5);
+    fb.innerHTML = `<div class="alert alert-success">✅ <strong>Верно! (+5 XP)</strong> Поле <code>${field.name}</code> → <code>${entityId}</code>. ${field.why}</div>`;
+    renderLevel2();
+  } else {
+    state.lvl2SorterMistakes += 1;
+    recordMistake();
+    fb.innerHTML = `<div class="alert alert-danger">❌ Не туда! Подумай: от какого объекта напрямую зависит «${field.label}»? (Не от <code>${entityId}</code>).</div>`;
+    renderLevel2();
+  }
+}
+
+const FK_QUESTIONS = [
+  {
+    q: '1. Клиент «ООО «НефтеХимСервис»» уже оформил заказ ЗП-001. Какое правило должно стоять на внешнем ключе <code>orders.customer_id</code>?',
+    opts: [
+      'ON DELETE CASCADE — если удалить клиента, пусть молча сотрётся вся история его заказов и выручки.',
+      'ON DELETE RESTRICT — база должна запретить удаление клиента, пока за ним числится хотя бы один заказ.',
+      'ON DELETE SET NULL — пусть заказы останутся в базе без владельца.'
+    ],
+    ans: 1,
+    exp: 'Правильно! Финансовые документы нельзя удалять каскадом вместе с клиентом — RESTRICT защищает историю сделок.'
+  },
+  {
+    q: '2. Менеджер удаляет черновик нового заказа <code>ЗП-003</code> из таблицы <code>orders</code>. Что должно произойти со строками товаров этого заказа в <code>order_items</code>?',
+    opts: [
+      'ON DELETE CASCADE — строки состава заказа не имеют смысла без самого заказа и должны удалиться автоматически.',
+      'ON DELETE RESTRICT — запретить удаление даже пустого черновика заказа.',
+      'Ничего не делать — пусть строки товаров останутся висеть с несуществующим order_id.'
+    ],
+    ans: 0,
+    exp: 'Верно! Состав заказа (order_items) — зависимая табличная часть, при удалении шапки заказа её строки удаляются каскадом.'
+  },
+  {
+    q: '3. Почему в <code>orders</code> мы пишем <code>status_id = 2</code> (ссылка на справочник <code>statuses</code>), а не просто текстом <code>\'В производстве\'</code>?',
+    opts: [
+      'Потому что MySQL вообще не умеет искать по русскому тексту.',
+      'Чтобы исключить опечатки вроде «В произвотстве» или разный регистр, из-за которых сломается фильтр WHERE.',
+      'Потому что тип VARCHAR запрещён в таблицах с внешними ключами.'
+    ],
+    ans: 1,
+    exp: 'Отлично! Справочник статусов гарантирует единый стандарт значений во всей базе.'
+  }
+];
+
+function renderFkQuestions() {
+  const wrap = document.getElementById('fk-questions');
+  wrap.innerHTML = FK_QUESTIONS.map((item, qIdx) => {
+    const done = state.lvl2FkDone[qIdx];
+    const att = state.lvl2FkAttempts[qIdx];
+    return `
+      <div style="margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid var(--border);">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+          <p><strong>${item.q}</strong></p>
+          <span class="attempts-pill ${done ? 'solved' : (att <= 1 ? 'zero' : '')}">${done ? '✅ Верно' : `❤️ Попыток: ${att}/2`}</span>
+        </div>
+        <div class="options-list">
+          ${item.opts.map((o, oIdx) => `
+            <button class="option-btn ${done && oIdx === item.ans ? 'correct' : ''}" ${done || att === 0 ? 'disabled' : ''} onclick="checkFk(${qIdx}, ${oIdx}, this)">
+              <span>${['А)','Б)','В)'][oIdx]}</span> <span>${o}</span>
+            </button>
+          `).join('')}
+        </div>
+        <div id="fk-msg-${qIdx}">
+          ${done ? `<div class="alert alert-success">✅ ${item.exp}</div>` : (att === 0 ? `<div class="alert alert-danger">❌ Попытки исчерпаны! <button class="btn btn-sm btn-warning" onclick="resetFk(${qIdx})">↺ Попробовать заново</button></div>` : '')}
+        </div>
+      </div>
+    `;
+  }).join('') + (state.lvl2Done ? `<div class="alert alert-success">🎉 Уровень 2 полностью пройден! <button class="btn btn-primary btn-sm" style="margin-left:10px;" onclick="goLevel(3)">Перейти на Уровень 3 →</button></div>` : '');
+}
+
+function checkFk(qIdx, oIdx) {
+  if (state.lvl2FkDone[qIdx] || state.lvl2FkAttempts[qIdx] <= 0) return;
+  const item = FK_QUESTIONS[qIdx];
+  if (oIdx === item.ans) {
+    state.lvl2FkDone[qIdx] = true;
+    addXp(state.lvl2FkAttempts[qIdx] === 2 ? 15 : 8);
+    if (state.lvl2FkDone.every(Boolean) && !state.lvl2Done) {
+      state.lvl2Done = true;
+      addXp(20);
+    }
+    saveState();
+    renderFkQuestions();
+  } else {
+    state.lvl2FkAttempts[qIdx] -= 1;
+    recordMistake();
+    saveState();
+    renderFkQuestions();
+    const afterMsg = document.getElementById('fk-msg-' + qIdx);
+    if (state.lvl2FkAttempts[qIdx] > 0) {
+      afterMsg.innerHTML = `<div class="alert alert-danger">❌ Неверно (осталась 1 попытка). Подумай о последствиях для бухгалтерии и целостности данных!</div>`;
+    }
+  }
+}
+
+function resetFk(qIdx) {
+  state.lvl2FkAttempts[qIdx] = 2;
+  saveState();
+  renderFkQuestions();
+}
+
+// ==================== УРОВЕНЬ 3: ВИЗУАЛИЗАЦИИ И ЗАЩИТА ОТ ПЕРЕБОРА ====================
+const PATTERNS = [
+  {
+    title: 'Ситуация 1: Найти заказчиков, у которых ЕЩЁ НЕТ НИ ОДНОГО заказа',
+    hint: 'В таблице customers есть ООО «СтройАльянс» (id=5), которого нет в orders.',
+    renderViz: (mode) => {
+      const leftFill = mode === 'wrong_inner' ? 'rgba(239,68,68,0.12)' : 'rgba(16,185,129,0.28)';
+      const midFill = mode === 'wrong_inner' ? 'rgba(239,68,68,0.45)' : 'rgba(59,130,246,0.18)';
+      return `
+        <div class="viz-box">
+          <div class="viz-caption">
+            <span>📊 Визуализация связей: LEFT JOIN + проверка пустоты справа</span>
+            <span style="color:#94a3b8; font-weight:400;">${mode === 'wrong_inner' ? '⚠️ INNER JOIN берёт только центр (где заказы ЕСТЬ)!' : 'Цель: закрашенная левая часть без пары справа'}</span>
+          </div>
+          <div class="viz-grid-2">
+            <div style="text-align:center;">
+              <svg width="260" height="120" viewBox="0 0 260 120">
+                <circle cx="95" cy="60" r="48" fill="${leftFill}" stroke="#3b82f6" stroke-width="2"/>
+                <circle cx="165" cy="60" r="48" fill="rgba(139,92,246,0.12)" stroke="#8b5cf6" stroke-width="2"/>
+                <path d="M130,27 A48,48 0 0,1 130,93 A48,48 0 0,1 130,27" fill="${midFill}"/>
+                <text x="68" y="56" fill="#e2e8f0" font-size="11" font-weight="bold" text-anchor="middle">customers</text>
+                <text x="68" y="72" fill="#6ee7b7" font-size="10" text-anchor="middle">id=5 (Нет)</text>
+                <text x="130" y="63" fill="#cbd5e1" font-size="10" text-anchor="middle">id 1..4</text>
+                <text x="192" y="63" fill="#e2e8f0" font-size="11" font-weight="bold" text-anchor="middle">orders</text>
+              </svg>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>c.id</th><th>c.name</th><th>o.order_number</th></tr></thead>
+                <tbody>
+                  <tr><td>1</td><td>ООО «НефтеХимСервис»</td><td>ЗП-001</td></tr>
+                  <tr><td>2</td><td>ИП Галеев Р.М.</td><td>ЗП-002</td></tr>
+                  <tr class="highlight-ok"><td><strong>5</strong></td><td><strong>ООО «СтройАльянс»</strong></td><td><strong style="color:#f87171;">NULL (нет пары!)</strong></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    },
+    opts: [
+      { code: 'SELECT c.name FROM customers c INNER JOIN orders o ON c.id = o.customer_id;', ok: false, vizMode: 'wrong_inner', why: 'INNER JOIN оставит только пересечение кругов (тех, у кого заказы ЕСТЬ)! «СтройАльянс» потеряется.' },
+      { code: 'SELECT c.name FROM customers c LEFT JOIN orders o ON c.id = o.customer_id WHERE o.id IS NULL;', ok: true, vizMode: 'solved', why: 'Бинго! LEFT JOIN сохраняет всех клиентов слева, а WHERE o.id IS NULL отбирает строку, где справа образовался NULL.' },
+      { code: 'SELECT name FROM customers WHERE id NOT IN (orders);', ok: false, vizMode: 'default', why: 'Синтаксическая ошибка: нельзя передать имя таблицы прямо в IN без подзапроса SELECT customer_id FROM orders.' }
+    ]
+  },
+  {
+    title: 'Ситуация 2: Вывести клиентов, у которых не заполнен ИНН (пустое значение)',
+    hint: 'У физлица Кузнецова А.В. в поле inn записано NULL.',
+    renderViz: (mode) => {
+      return `
+        <div class="viz-box">
+          <div class="viz-caption">
+            <span>📊 Трёхзначная логика SQL: почему «= NULL» не работает</span>
+            <span style="color:#94a3b8; font-weight:400;">NULL — это «неизвестно», а не число и не текст</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Клиент</th>
+                  <th>Значение <code>inn</code></th>
+                  <th>Результат <code>inn = NULL</code></th>
+                  <th>Результат <code>inn IS NULL</code></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>ООО «НефтеХимСервис»</td>
+                  <td><code>'0278114455'</code></td>
+                  <td style="color:#fca5a5;">UNKNOWN (отброс)</td>
+                  <td style="color:#94a3b8;">FALSE (отброс)</td>
+                </tr>
+                <tr class="${mode === 'solved' ? 'highlight-ok' : ''}">
+                  <td><strong>Кузнецов А.В.</strong></td>
+                  <td><em style="color:#f87171;">NULL</em></td>
+                  <td style="color:#fca5a5;"><strong>UNKNOWN (0 строк!)</strong></td>
+                  <td style="color:#6ee7b7;"><strong>TRUE (Берём!)</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    },
+    opts: [
+      { code: 'SELECT name FROM customers WHERE inn = NULL;', ok: false, vizMode: 'default', why: 'Ловушка SQL! В SQL NULL означает «неизвестно». Сравнение NULL = NULL даёт UNKNOWN и возвращает 0 строк.' },
+      { code: 'SELECT name FROM customers WHERE inn IS NULL;', ok: true, vizMode: 'solved', why: 'Верно! Проверка на пустоту в SQL пишется строго через специальный оператор IS NULL (или IS NOT NULL).' },
+      { code: 'SELECT name FROM customers WHERE inn = \'\';', ok: false, vizMode: 'default', why: 'Пустая строка \'\' (текст длиной 0) и NULL (отсутствие значения) — это разные вещи в базах данных.' }
+    ]
+  },
+  {
+    title: 'Ситуация 3: Посчитать, сколько всего штук заказано по КАЖДОМУ изделию',
+    hint: 'Нужно сгруппировать строки из order_items по product_id и сложить quantity.',
+    renderViz: () => {
+      return `
+        <div class="viz-box">
+          <div class="viz-caption"><span>📊 Механика GROUP BY + SUM(): схлопываем строки в корзины</span></div>
+          <div class="viz-grid-2">
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>order_id</th><th>product_id</th><th>quantity</th></tr></thead>
+                <tbody>
+                  <tr><td>1</td><td><span style="color:#60a5fa;">1 (Куртка)</span></td><td>10</td></tr>
+                  <tr><td>2</td><td><span style="color:#60a5fa;">1 (Куртка)</span></td><td>5</td></tr>
+                  <tr><td>2</td><td><span style="color:#c084fc;">3 (Жилет)</span></td><td>25</td></tr>
+                  <tr><td>3</td><td><span style="color:#c084fc;">3 (Жилет)</span></td><td>4</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <div style="background:#131c31; border:1px solid #3b82f6; border-radius:8px; padding:8px 12px; font-size:12.5px;">
+                ➡️ Группа <code>product_id = 1</code>: <code>SUM(10 + 5)</code> = <strong style="color:#6ee7b7;">15 шт</strong>
+              </div>
+              <div style="background:#131c31; border:1px solid #8b5cf6; border-radius:8px; padding:8px 12px; font-size:12.5px;">
+                ➡️ Группа <code>product_id = 3</code>: <code>SUM(25 + 4)</code> = <strong style="color:#6ee7b7;">29 шт</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    },
+    opts: [
+      { code: 'SELECT product_id, SUM(quantity) FROM order_items;', ok: false, vizMode: 'default', why: 'Ошибка агрегации! Если рядом с SUM() стоит обычный столбец product_id, MySQL требует указать GROUP BY product_id.' },
+      { code: 'SELECT product_id, SUM(quantity) AS total_qty FROM order_items GROUP BY product_id;', ok: true, vizMode: 'solved', why: 'Точно! Правило: всё, что указано в SELECT без функций SUM/COUNT/AVG, обязательно дублируем в GROUP BY.' },
+      { code: 'SELECT product_id, COUNT(quantity) FROM order_items GROUP BY product_id;', ok: false, vizMode: 'default', why: 'COUNT() посчитает количество строчек (2 строки), а не общее число заказанных штук (SUM = 15).' }
+    ]
+  },
+  {
+    title: 'Ситуация 4: Оставить только те заказы, где общая сумма выручки больше 50 000 руб.',
+    hint: 'Фильтрация происходит ПОСЛЕ вычисления SUM(oi.quantity * p.price).',
+    renderViz: (mode) => {
+      return `
+        <div class="viz-box">
+          <div class="viz-caption"><span>📊 Порядок выполнения запроса в MySQL (Конвейер)</span></div>
+          <div class="pipe-flow">
+            <div class="pipe-step"><strong>1. FROM / JOIN</strong>Собираем строки</div>
+            <div class="pipe-arrow">→</div>
+            <div class="pipe-step ${mode === 'wrong_where' ? 'active-where' : ''}"><strong>2. WHERE</strong>Фильтр ДО сумм (SUM тут запрещён!)</div>
+            <div class="pipe-arrow">→</div>
+            <div class="pipe-step"><strong>3. GROUP BY</strong>Считаем SUM()</div>
+            <div class="pipe-arrow">→</div>
+            <div class="pipe-step active-having"><strong>4. HAVING rev > 50000</strong>Фильтр ПОСЛЕ подсчёта сумм!</div>
+            <div class="pipe-arrow">→</div>
+            <div class="pipe-step"><strong>5. SELECT</strong>Вывод</div>
+          </div>
+        </div>
+      `;
+    },
+    opts: [
+      { code: 'SELECT order_id, SUM(oi.quantity * p.price) AS rev FROM order_items oi JOIN products p ON oi.product_id = p.id WHERE SUM(oi.quantity * p.price) > 50000 GROUP BY order_id;', ok: false, vizMode: 'wrong_where', why: 'MySQL выдаст ошибку! Этап WHERE идёт ДО GROUP BY, когда сумма SUM() ещё не посчитана.' },
+      { code: 'SELECT order_id, SUM(oi.quantity * p.price) AS rev FROM order_items oi JOIN products p ON oi.product_id = p.id GROUP BY order_id HAVING rev > 50000;', ok: true, vizMode: 'solved', why: 'Идеально! WHERE фильтрует исходные строки до группировки, а HAVING — готовые агрегаты после GROUP BY.' },
+      { code: 'SELECT order_id, SUM(oi.quantity * p.price) AS rev FROM order_items oi JOIN products p ON oi.product_id = p.id HAVING rev > 50000 GROUP BY order_id;', ok: false, vizMode: 'default', why: 'Нарушен синтаксический порядок SQL: ключевое слово HAVING всегда пишется ПОСЛЕ GROUP BY.' }
+    ]
+  },
+  {
+    title: 'Ситуация 5: Найти всех клиентов из города Нижнекамск (город зашит внутри длинного адреса)',
+    hint: 'В поле address записано: «г. Нижнекамск, Промзона, ул. Индустриальная, 7».',
+    renderViz: () => {
+      return `
+        <div class="viz-box">
+          <div class="viz-caption"><span>📊 Сканер маски LIKE '%Нижнекамск%'</span></div>
+          <div style="display:flex; flex-wrap:wrap; gap:4px; align-items:center; font-family:var(--mono); font-size:13px; background:#131c31; padding:10px; border-radius:8px;">
+            <span style="background:rgba(245,158,11,0.18); border:1px dashed #f59e0b; color:#fcd34d; padding:3px 7px; border-radius:5px;" title="Первый символ %">г. </span>
+            <span style="background:rgba(16,185,129,0.25); border:1px solid #10b981; color:#6ee7b7; font-weight:700; padding:3px 8px; border-radius:5px;">Нижнекамск</span>
+            <span style="background:rgba(245,158,11,0.18); border:1px dashed #f59e0b; color:#fcd34d; padding:3px 7px; border-radius:5px;" title="Второй символ %">, Промзона, ул. Индустриальная, 7</span>
+          </div>
+          <div style="font-size:12px; color:var(--text-muted); margin-top:6px;">
+            Знак <code>%</code> заменяет любое количество символов слева и справа. Без <code>%</code> оператор <code>LIKE</code> работает как обычное <code>=</code>!
+          </div>
+        </div>
+      `;
+    },
+    opts: [
+      { code: 'SELECT name FROM customers WHERE address = \'Нижнекамск\';', ok: false, vizMode: 'default', why: 'Знак = ищет 100% совпадение всей длинной строки целиком и вернёт 0 строк.' },
+      { code: 'SELECT name FROM customers WHERE address LIKE \'%Нижнекамск%\';', ok: true, vizMode: 'solved', why: 'Верно! Символы % слева и справа позволяют найти слово «Нижнекамск» в любой части адреса.' },
+      { code: 'SELECT name FROM customers WHERE address LIKE \'Нижнекамск\';', ok: false, vizMode: 'default', why: 'Ловушка! Если в LIKE не поставить знаки %, он сработает как точное равенство = и ничего не найдёт.' }
+    ]
+  },
+  {
+    title: 'Ситуация 6: Показать 2 самых дорогих изделия из каталога products',
+    hint: 'Нужна сортировка от большего к меньшему и обрезка вывода.',
+    renderViz: (mode) => {
+      const wrongAsc = mode === 'wrong_asc';
+      const items = wrongAsc ? [
+        { name: 'Жилет «Трасса»', price: 1150, w: 22, cls: 'wrong-pick' },
+        { name: 'Полукомб. «Мастер»', price: 2600, w: 42, cls: 'wrong-pick' },
+        { name: 'Куртка «Север»', price: 4200, w: 65, cls: '' },
+        { name: 'Костюм «Огнеупор»', price: 6800, w: 100, cls: '' }
+      ] : [
+        { name: 'Костюм «Огнеупор»', price: 6800, w: 100, cls: 'top' },
+        { name: 'Куртка «Север»', price: 4200, w: 65, cls: 'top' },
+        { name: 'Полукомб. «Мастер»', price: 2600, w: 42, cls: '' },
+        { name: 'Жилет «Трасса»', price: 1150, w: 22, cls: '' }
+      ];
+      return `
+        <div class="viz-box">
+          <div class="viz-caption">
+            <span>📊 Визуализация сортировки ${wrongAsc ? 'ORDER BY price ASC (по возрастанию!)' : 'ORDER BY price DESC (по убыванию)'} + LIMIT 2</span>
+          </div>
+          <div>
+            ${items.slice(0, 2).map(it => `
+              <div class="bar-row">
+                <div class="bar-label">${it.name}</div>
+                <div class="bar-track"><div class="bar-fill ${it.cls}" style="width:${it.w}%">${it.price} ₽</div></div>
+              </div>
+            `).join('')}
+            <div class="limit-divider"><span>✂️ LIMIT 2 — отрезает всё, что ниже</span></div>
+            ${items.slice(2).map(it => `
+              <div class="bar-row" style="opacity:0.45;">
+                <div class="bar-label">${it.name}</div>
+                <div class="bar-track"><div class="bar-fill" style="width:${it.w}%">${it.price} ₽</div></div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    },
+    opts: [
+      { code: 'SELECT title, price FROM products ORDER BY price DESC LIMIT 2;', ok: true, vizMode: 'solved', why: 'Супер! DESC сортирует по убыванию (от 6800 вниз), а LIMIT 2 оставляет первые две строчки.' },
+      { code: 'SELECT title, price FROM products ORDER BY price ASC LIMIT 2;', ok: false, vizMode: 'wrong_asc', why: 'Посмотри на диаграмму: ASC сортирует по возрастанию — ты получил 2 самых ДЕШЁВЫХ изделия вместо дорогих!' },
+      { code: 'SELECT title, price FROM products LIMIT 2 ORDER BY price DESC;', ok: false, vizMode: 'default', why: 'Синтаксическая ошибка: LIMIT всегда пишется в самом конце запроса ПОСЛЕ ORDER BY.' }
+    ]
+  }
+];
+
+let patternOrderMap = PATTERNS.map(p => p.opts.map((_, i) => i));
+let patternVizState = PATTERNS.map(() => 'default');
+let patternCooldowns = PATTERNS.map(() => 0);
+
+function shuffleArray(arr) {
+  const copy = arr.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function renderLevel3() {
+  const wrap = document.getElementById('pattern-container');
+  wrap.innerHTML = PATTERNS.map((p, idx) => {
+    const isSolved = state.lvl3Done[idx];
+    const attLeft = state.lvl3Attempts[idx];
+    const isLockedOut = !isSolved && attLeft <= 0;
+    const isCooling = patternCooldowns[idx] > 0;
+    const order = patternOrderMap[idx];
+
+    let badgeHtml = '';
+    if (isSolved) {
+      badgeHtml = `<span class="attempts-pill solved">✅ Решено ${state.lvl3Penalty[idx] ? '(со 2-го круга)' : ''}</span>`;
+    } else if (isLockedOut) {
+      badgeHtml = `<span class="attempts-pill zero">🔒 Попытки: 0 / 2</span>`;
+    } else {
+      badgeHtml = `<span class="attempts-pill ${attLeft === 1 ? 'zero' : ''}">❤️ Попыток: ${attLeft} / 2</span>`;
+    }
+
+    return `
+      <div class="pattern-card ${isSolved ? 'solved-card' : (isLockedOut ? 'locked-card' : '')}" id="pat-card-${idx}">
+        <div class="pattern-header">
+          <div>
+            <div style="font-weight:700; font-size:15.5px; margin-bottom:3px;">${p.title}</div>
+            <div style="font-size:12.5px; color:var(--text-muted);">Контекст фабрики «СпецТекс»: ${p.hint}</div>
+          </div>
+          ${badgeHtml}
+        </div>
+
+        ${p.renderViz(isSolved ? 'solved' : patternVizState[idx])}
+
+        <div class="options-list">
+          ${order.map(origIdx => {
+            const o = p.opts[origIdx];
+            let cls = '';
+            if (isSolved && o.ok) cls = 'correct';
+            else if (state.lvl3WrongOpt[idx] === origIdx) cls = 'wrong';
+            const disabled = isSolved || isLockedOut || isCooling || (state.lvl3WrongOpt[idx] === origIdx);
+            return `
+              <button class="option-btn ${cls}" ${disabled ? 'disabled' : ''} onclick="checkPattern(${idx}, ${origIdx})">
+                <code>${o.code}</code>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        ${isCooling ? `<div class="cooldown-bar">⏳ Изучи схему и объяснение ошибки перед следующей попыткой (${patternCooldowns[idx]} сек)...</div>` : ''}
+
+        <div id="pat-msg-${idx}">
+          ${isSolved ? `<div class="alert alert-success">✅ ${p.opts.find(x => x.ok).why}</div>` : ''}
+          ${!isSolved && state.lvl3WrongOpt[idx] !== -1 ? `<div class="alert alert-danger">❌ ${p.opts[state.lvl3WrongOpt[idx]].why}</div>` : ''}
+          ${isLockedOut ? `<div class="alert alert-warning">⚠️ <strong>Попытки на эту карточку исчерпаны!</strong> Чтобы не тыкать наугад, варианты сейчас перемешаются. <button class="btn btn-sm btn-warning" style="margin-left:8px;" onclick="retryPattern(${idx})">↺ Перерешать заново</button></div>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('') + (state.lvl3Done.every(Boolean) ? `<div class="alert alert-success">🎉 Отлично! Все 6 типовых сценариев разобраны! <button class="btn btn-primary btn-sm" style="margin-left:10px;" onclick="goLevel(4)">Открыть живую SQL-песочницу →</button></div>` : '');
+}
+
+function checkPattern(pIdx, origIdx) {
+  if (state.lvl3Done[pIdx] || state.lvl3Attempts[pIdx] <= 0 || patternCooldowns[pIdx] > 0) return;
+  const opt = PATTERNS[pIdx].opts[origIdx];
+  patternVizState[pIdx] = opt.vizMode || 'default';
+
+  if (opt.ok) {
+    state.lvl3Done[pIdx] = true;
+    const pts = state.lvl3Penalty[pIdx] ? 5 : (state.lvl3Attempts[pIdx] === 2 ? 15 : 10);
+    addXp(pts);
+    renderLevel3();
+  } else {
+    state.lvl3Attempts[pIdx] = Math.max(0, state.lvl3Attempts[pIdx] - 1);
+    state.lvl3WrongOpt[pIdx] = origIdx;
+    recordMistake();
+
+    if (state.lvl3Attempts[pIdx] > 0) {
+      patternCooldowns[pIdx] = 3;
+      renderLevel3();
+      const timer = setInterval(() => {
+        patternCooldowns[pIdx] = Math.max(0, patternCooldowns[pIdx] - 1);
+        renderLevel3();
+        if (patternCooldowns[pIdx] === 0) clearInterval(timer);
+      }, 1000);
+    } else {
+      renderLevel3();
+    }
+  }
+}
+
+function retryPattern(pIdx) {
+  state.lvl3Attempts[pIdx] = 2;
+  state.lvl3WrongOpt[pIdx] = -1;
+  state.lvl3Penalty[pIdx] = true;
+  patternVizState[pIdx] = 'default';
+  patternOrderMap[pIdx] = shuffleArray(patternOrderMap[pIdx]);
+  saveState();
+  renderLevel3();
+}
+
+// ==================== УРОВЕНЬ 4: ЖИВАЯ SQL-ПЕСОЧНИЦА ====================
+const MISSIONS = [
+  {
+    id: 1,
+    title: 'Миссия 1. Поиск по шаблону (LIKE)',
+    desc: 'Выведи <code>name</code> и <code>address</code> всех заказчиков из таблицы <code>customers</code>, которые находятся в городе <strong>Нижнекамск</strong>.',
+    hints: [
+      'Тебе нужна только одна таблица: <code>customers</code>.',
+      'Используй условие <code>WHERE address LIKE \'%Нижнекамск%\'</code>.',
+      'SELECT name, address FROM customers WHERE address LIKE \'%Нижнекамск%\';'
+    ],
+    check: (rows) => rows.length === 2 && rows.some(r => String(Object.values(r)).includes('НефтеХимСервис')) && rows.some(r => String(Object.values(r)).includes('Галеев'))
+  },
+  {
+    id: 2,
+    title: 'Миссия 2. Ловушка пустоты (IS NULL)',
+    desc: 'Найди заказчиков из <code>customers</code>, у которых не указан ИНН (<code>inn</code> пустой). Выведи <code>name</code> и <code>phone</code>.',
+    hints: [
+      'Таблица <code>customers</code>, столбец <code>inn</code>.',
+      'Не пиши <code>= NULL</code>! В SQL используется оператор <code>IS NULL</code>.',
+      'SELECT name, phone FROM customers WHERE inn IS NULL;'
+    ],
+    check: (rows) => rows.length === 1 && String(Object.values(rows[0])).includes('Кузнецов')
+  },
+  {
+    id: 3,
+    title: 'Миссия 3. Сортировка и срез (ORDER BY + LIMIT)',
+    desc: 'Выведи <code>title</code> и <code>price</code> <strong>двух самых дорогих</strong> изделий из таблицы <code>products</code>.',
+    hints: [
+      'Таблица <code>products</code>. Нужна сортировка по убыванию цены.',
+      'Добавь <code>ORDER BY price DESC LIMIT 2</code>.',
+      'SELECT title, price FROM products ORDER BY price DESC LIMIT 2;'
+    ],
+    check: (rows) => rows.length === 2 && Number(rows[0].price ?? Object.values(rows[0])[1]) === 6800 && Number(rows[1].price ?? Object.values(rows[1])[1]) === 4200
+  },
+  {
+    id: 4,
+    title: 'Миссия 4. Первое соединение таблиц (INNER JOIN)',
+    desc: 'Выведи номер заказа (<code>order_number</code>), дату (<code>order_date</code>) и название клиента (<code>name</code>), соединив таблицы <code>orders</code> и <code>customers</code>.',
+    hints: [
+      'Соедини <code>orders o</code> и <code>customers c</code> по внешнему ключу <code>o.customer_id = c.id</code>.',
+      'Используй <code>INNER JOIN customers c ON o.customer_id = c.id</code>.',
+      'SELECT o.order_number, o.order_date, c.name FROM orders o INNER JOIN customers c ON o.customer_id = c.id;'
+    ],
+    check: (rows) => rows.length === 4 && rows.some(r => Object.values(r).includes('ЗП-001') && Object.values(r).includes('ООО «НефтеХимСервис»'))
+  },
+  {
+    id: 5,
+    title: 'Миссия 5. Поиск «потеряшек» (LEFT JOIN + IS NULL)',
+    desc: 'Найди заказчиков, которые ещё <strong>ни разу не делали заказ</strong>. Выведи их <code>id</code> и <code>name</code>.',
+    hints: [
+      'Нужен <code>LEFT JOIN</code> от <code>customers</code> к <code>orders</code>, чтобы не потерять клиентов без заказов.',
+      'После <code>LEFT JOIN orders o ON c.id = o.customer_id</code> добавь фильтр <code>WHERE o.id IS NULL</code>.',
+      'SELECT c.id, c.name FROM customers c LEFT JOIN orders o ON c.id = o.customer_id WHERE o.id IS NULL;'
+    ],
+    check: (rows) => rows.length === 1 && String(Object.values(rows[0])).includes('СтройАльянс')
+  },
+  {
+    id: 6,
+    title: 'Миссия 6. Группировка (GROUP BY + SUM)',
+    desc: 'Посчитай, сколько всего штук каждого изделия заказано за всё время. Выведи <code>title</code> из <code>products</code> и сумму <code>SUM(oi.quantity)</code>.',
+    hints: [
+      'Соедини <code>order_items oi</code> и <code>products p</code> по <code>oi.product_id = p.id</code>.',
+      'Сгруппируй по <code>p.id, p.title</code> с помощью <code>GROUP BY</code>.',
+      'SELECT p.title, SUM(oi.quantity) AS total_qty FROM order_items oi INNER JOIN products p ON oi.product_id = p.id GROUP BY p.id, p.title;'
+    ],
+    check: (rows) => {
+      if (rows.length !== 4) return false;
+      const vals = rows.map(r => Number(Object.values(r).find(v => typeof v === 'number')));
+      return vals.includes(15) && vals.includes(18) && vals.includes(29) && vals.includes(8);
+    }
+  },
+  {
+    id: 7,
+    title: 'Миссия 7. Себестоимость 1 единицы изделия (3 таблицы)',
+    desc: 'Выведи <code>code</code>, <code>title</code> изделия и его материальную себестоимость <code>SUM(s.qty_per_unit * m.price)</code>, соединив <code>specifications</code>, <code>products</code> и <code>materials</code>.',
+    hints: [
+      'Соедини <code>specifications s</code> с <code>products p</code> (по <code>product_id</code>) и с <code>materials m</code> (по <code>material_id</code>).',
+      'Умножь норму на цену: <code>SUM(s.qty_per_unit * m.price)</code> и сделай <code>GROUP BY p.id, p.code, p.title</code>.',
+      'SELECT p.code, p.title, SUM(s.qty_per_unit * m.price) AS unit_cost FROM specifications s INNER JOIN products p ON s.product_id = p.id INNER JOIN materials m ON s.material_id = m.id GROUP BY p.id, p.code, p.title;'
+    ],
+    check: (rows) => {
+      if (rows.length !== 4) return false;
+      const nums = rows.map(r => Math.round(Number(Object.values(r).find(v => typeof v === 'number'))));
+      return nums.includes(1911) && nums.includes(1179) && nums.includes(672) && nums.includes(2740);
+    }
+  },
+  {
+    id: 8,
+    title: 'Миссия 8 (Босс). Выручка по каждому заказу',
+    desc: 'Выведи <code>order_number</code> и общую сумму заказа <code>SUM(oi.quantity * p.price)</code>, соединив <code>orders</code>, <code>order_items</code> и <code>products</code>.',
+    hints: [
+      'Соедини <code>orders o</code> → <code>order_items oi</code> (по <code>o.id = oi.order_id</code>) → <code>products p</code> (по <code>oi.product_id = p.id</code>).',
+      'Посчитай <code>SUM(oi.quantity * p.price) AS revenue</code> и сгруппируй по <code>o.id, o.order_number</code>.',
+      'SELECT o.order_number, SUM(oi.quantity * p.price) AS revenue FROM orders o INNER JOIN order_items oi ON o.id = oi.order_id INNER JOIN products p ON oi.product_id = p.id GROUP BY o.id, o.order_number;'
+    ],
+    check: (rows) => {
+      if (rows.length !== 4) return false;
+      const nums = rows.map(r => Math.round(Number(Object.values(r).find(v => typeof v === 'number'))));
+      return nums.includes(68000) && nums.includes(49750) && nums.includes(18200) && nums.includes(61600);
+    }
+  }
+];
+
+let currentMissionIdx = 0;
+let currentHintStep = 0;
+let activeSchemaTable = 'customers';
+
+function renderSchemaBrowser() {
+  const list = document.getElementById('schema-btn-list');
+  list.innerHTML = Object.keys(DB).map(tName => `
+    <button class="schema-tbl-btn ${activeSchemaTable === tName ? 'active' : ''}" onclick="previewSchemaTable('${tName}')">
+      <code>${tName}</code>
+      <span style="color:var(--text-muted); font-size:11px;">${TABLE_META[tName].ru} (${DB[tName].length})</span>
+    </button>
+  `).join('');
+  previewSchemaTable(activeSchemaTable);
+}
+
+function previewSchemaTable(tName) {
+  activeSchemaTable = tName;
+  document.querySelectorAll('.schema-tbl-btn').forEach(b => {
+    b.classList.toggle('active', b.querySelector('code').textContent === tName);
+  });
+  const rows = DB[tName];
+  const cols = Object.keys(rows[0]);
+  const prev = document.getElementById('schema-preview');
+  prev.innerHTML = `
+    <div style="font-size:11.5px; color:#fcd34d; margin-bottom:6px; font-family:var(--mono);">${TABLE_META[tName].keys}</div>
+    <div class="table-wrap" style="max-height:240px;">
+      <table>
+        <thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+        <tbody>
+          ${rows.map(r => `<tr>${cols.map(c => `<td>${r[c] === null ? '<em style="color:#f87171">NULL</em>' : r[c]}</td>`).join('')}</tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderMissionsNav() {
+  const pills = document.getElementById('mission-pills');
+  pills.innerHTML = MISSIONS.map((m, idx) => `
+    <button class="mission-pill ${idx === currentMissionIdx ? 'active' : ''} ${state.lvl4Solved.includes(m.id) ? 'solved' : ''}" onclick="selectMission(${idx})">
+      ${state.lvl4Solved.includes(m.id) ? '✓ ' : ''}№${m.id}
+    </button>
+  `).join('');
+
+  const m = MISSIONS[currentMissionIdx];
+  document.getElementById('mission-box').innerHTML = `
+    <div style="font-weight:700; font-size:15px; color:#93c5fd; margin-bottom:4px;">${m.title}</div>
+    <div style="font-size:14px;">${m.desc}</div>
+  `;
+  document.getElementById('hint-step').textContent = currentHintStep;
+}
+
+function selectMission(idx) {
+  currentMissionIdx = idx;
+  currentHintStep = 0;
+  document.getElementById('hint-box').innerHTML = '';
+  document.getElementById('sql-feedback').innerHTML = '';
+  document.getElementById('sql-result-wrap').innerHTML = '';
+  renderMissionsNav();
+}
+
+function showNextHint() {
+  const m = MISSIONS[currentMissionIdx];
+  if (currentHintStep < 3) currentHintStep++;
+  document.getElementById('hint-step').textContent = currentHintStep;
+  const isCode = currentHintStep === 3;
+  document.getElementById('hint-box').innerHTML = `
+    <div class="alert alert-warning">
+      <strong>💡 Подсказка ${currentHintStep}/3:</strong>
+      ${isCode ? `<pre style="margin-top:6px; font-family:var(--mono); color:#a7f3d0; white-space:pre-wrap;">${m.hints[2]}</pre>` : m.hints[currentHintStep - 1]}
+    </div>
+  `;
+}
+
+function insertSql(snippet) {
+  const ta = document.getElementById('sql-input');
+  const start = ta.selectionStart;
+  const end = ta.selectionEnd;
+  ta.value = ta.value.substring(0, start) + snippet + ta.value.substring(end);
+  ta.focus();
+  ta.selectionStart = ta.selectionEnd = start + snippet.length;
+}
+function clearSql() {
+  document.getElementById('sql-input').value = '';
+  document.getElementById('sql-feedback').innerHTML = '';
+  document.getElementById('sql-result-wrap').innerHTML = '';
+}
+
+// ==================== ВСТРОЕННЫЙ JS-ДВИЖОК ВЫПОЛНЕНИЯ SQL ====================
+function splitTopLevel(str, delimiterRegex) {
+  const parts = [];
+  let depth = 0;
+  let inQuote = false;
+  let quoteChar = '';
+  let lastIdx = 0;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (inQuote) {
+      if (ch === quoteChar && str[i - 1] !== '\\') inQuote = false;
+      continue;
+    }
+    if (ch === "'" || ch === '"') { inQuote = true; quoteChar = ch; continue; }
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    else if (depth === 0) {
+      const slice = str.slice(i);
+      const m = slice.match(delimiterRegex);
+      if (m && m.index === 0) {
+        parts.push(str.slice(lastIdx, i).trim());
+        i += m[0].length - 1;
+        lastIdx = i + 1;
+      }
+    }
+  }
+  parts.push(str.slice(lastIdx).trim());
+  return parts.filter(Boolean);
+}
+
+function resolveCol(row, expr) {
+  expr = expr.trim();
+  if (expr in row) return row[expr];
+  if (!expr.includes('.')) {
+    const matches = Object.keys(row).filter(k => k.endsWith('.' + expr));
+    if (matches.length === 1) return row[matches[0]];
+    if (matches.length > 1) throw new Error(`Столбец "${expr}" есть в нескольких таблицах! Укажи псевдоним таблицы (например: c.${expr} или o.${expr}).`);
+  }
+  return undefined;
+}
+
+function evalScalarExpr(row, expr) {
+  expr = expr.trim();
+  if ((expr.startsWith("'") && expr.endsWith("'")) || (expr.startsWith('"') && expr.endsWith('"'))) {
+    return expr.slice(1, -1);
+  }
+  if (/^-?\d+(\.\d+)?$/.test(expr)) return Number(expr);
+  if (/^NULL$/i.test(expr)) return null;
+
+  const arithMatch = splitTopLevel(expr, /^\s*([+\-*/])\s*/);
+  if (arithMatch.length > 1) {
+    let tokens = [];
+    let depth = 0, inQ = false, qC = '', buf = '';
+    for (let i = 0; i < expr.length; i++) {
+      const c = expr[i];
+      if (inQ) { buf += c; if (c === qC) inQ = false; continue; }
+      if (c === "'" || c === '"') { inQ = true; qC = c; buf += c; continue; }
+      if (c === '(') { depth++; buf += c; continue; }
+      if (c === ')') { depth--; buf += c; continue; }
+      if (depth === 0 && ['+','-','*','/'].includes(c) && buf.trim() !== '') {
+        tokens.push(buf.trim());
+        tokens.push(c);
+        buf = '';
+      } else {
+        buf += c;
+      }
+    }
+    if (buf.trim()) tokens.push(buf.trim());
+    if (tokens.length >= 3) {
+      let pass1 = [evalScalarExpr(row, tokens[0])];
+      for (let i = 1; i < tokens.length; i += 2) {
+        const op = tokens[i];
+        const rhs = evalScalarExpr(row, tokens[i + 1]);
+        if (op === '*' || op === '/') {
+          const lhs = Number(pass1.pop());
+          pass1.push(op === '*' ? lhs * Number(rhs) : lhs / Number(rhs));
+        } else {
+          pass1.push(op, rhs);
+        }
+      }
+      let res = Number(pass1[0]);
+      for (let i = 1; i < pass1.length; i += 2) {
+        const op = pass1[i];
+        const rhs = Number(pass1[i + 1]);
+        res = op === '+' ? res + rhs : res - rhs;
+      }
+      return Math.round(res * 100) / 100;
+    }
+  }
+
+  if (expr.startsWith('(') && expr.endsWith(')')) {
+    return evalScalarExpr(row, expr.slice(1, -1));
+  }
+
+  const val = resolveCol(row, expr);
+  if (val !== undefined) return val;
+  throw new Error(`Неизвестный столбец или выражение: "${expr}". Проверь названия столбцов в схеме слева!`);
+}
+
+function evalCondition(row, condStr) {
+  condStr = condStr.trim();
+  if (!condStr) return true;
+
+  const orParts = splitTopLevel(condStr, /^\s+OR\s+/i);
+  if (orParts.length > 1) return orParts.some(p => evalCondition(row, p));
+
+  const andParts = splitTopLevel(condStr, /^\s+AND\s+/i);
+  if (andParts.length > 1) return andParts.every(p => evalCondition(row, p));
+
+  if (condStr.startsWith('(') && condStr.endsWith(')')) {
+    return evalCondition(row, condStr.slice(1, -1));
+  }
+
+  if (/=\s*NULL$/i.test(condStr)) {
+    throw new Error('Ловушка SQL! Нельзя писать "= NULL" — в SQL сравнение с NULL всегда даёт пустоту. Используй "IS NULL"!');
+  }
+
+  let m = condStr.match(/^(.+?)\s+IS\s+NOT\s+NULL$/i);
+  if (m) return evalScalarExpr(row, m[1]) !== null;
+
+  m = condStr.match(/^(.+?)\s+IS\s+NULL$/i);
+  if (m) return evalScalarExpr(row, m[1]) === null;
+
+  m = condStr.match(/^(.+?)\s+IN\s*\((.+)\)$/i);
+  if (m) {
+    const lhs = evalScalarExpr(row, m[1]);
+    const items = splitTopLevel(m[2], /^,/).map(x => evalScalarExpr(row, x));
+    return items.includes(lhs);
+  }
+
+  m = condStr.match(/^(.+?)\s+LIKE\s+(['"])(.*)\2$/i);
+  if (m) {
+    const lhs = evalScalarExpr(row, m[1]);
+    if (lhs === null) return false;
+    const pattern = m[3].replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.');
+    return new RegExp('^' + pattern + '$', 'i').test(String(lhs));
+  }
+
+  m = condStr.match(/^(.+?)\s*(>=|<=|!=|<>|=|>|<)\s*(.+)$/);
+  if (m) {
+    const lhs = evalScalarExpr(row, m[1]);
+    const op = m[2];
+    const rhs = evalScalarExpr(row, m[3]);
+    if (lhs === null || rhs === null) return false;
+    switch (op) {
+      case '=': return lhs == rhs;
+      case '!=':
+      case '<>': return lhs != rhs;
+      case '>': return Number(lhs) > Number(rhs);
+      case '<': return Number(lhs) < Number(rhs);
+      case '>=': return Number(lhs) >= Number(rhs);
+      case '<=': return Number(lhs) <= Number(rhs);
+    }
+  }
+
+  throw new Error(`Не удалось разобрать условие: "${condStr}"`);
+}
+
+function executeSelect(rawSql) {
+  let sql = rawSql.trim().replace(/;+\s*$/, '').replace(/\s+/g, ' ');
+  if (!/^SELECT\s+/i.test(sql)) {
+    throw new Error('Запрос должен начинаться с ключевого слова SELECT.');
+  }
+
+  function findClauseIndex(str, kwRegex) {
+    let depth = 0, inQ = false, qC = '';
+    for (let i = 0; i < str.length; i++) {
+      const c = str[i];
+      if (inQ) { if (c === qC) inQ = false; continue; }
+      if (c === "'" || c === '"') { inQ = true; qC = c; continue; }
+      if (c === '(') depth++;
+      else if (c === ')') depth--;
+      else if (depth === 0) {
+        const sub = str.slice(i);
+        const m = sub.match(kwRegex);
+        if (m && m.index === 0) return { idx: i, len: m[0].length };
+      }
+    }
+    return null;
+  }
+
+  const fromPos = findClauseIndex(sql, /\s+FROM\s+/i);
+  if (!fromPos) throw new Error('В запросе отсутствует ключевое слово FROM (не указана таблица).');
+
+  const selectClause = sql.slice(7, fromPos.idx).trim();
+  let rest = sql.slice(fromPos.idx + fromPos.len).trim();
+
+  const wherePos = findClauseIndex(rest, /\s+WHERE\s+/i);
+  const groupPos = findClauseIndex(rest, /\s+GROUP\s+BY\s+/i);
+  const havingPos = findClauseIndex(rest, /\s+HAVING\s+/i);
+  const orderPos = findClauseIndex(rest, /\s+ORDER\s+BY\s+/i);
+  const limitPos = findClauseIndex(rest, /\s+LIMIT\s+/i);
+
+  const positions = [
+    wherePos && { name: 'WHERE', ...wherePos },
+    groupPos && { name: 'GROUP', ...groupPos },
+    havingPos && { name: 'HAVING', ...havingPos },
+    orderPos && { name: 'ORDER', ...orderPos },
+    limitPos && { name: 'LIMIT', ...limitPos }
+  ].filter(Boolean).sort((a, b) => a.idx - b.idx);
+
+  const fromClause = positions.length ? rest.slice(0, positions[0].idx).trim() : rest;
+  const clauses = {};
+  for (let i = 0; i < positions.length; i++) {
+    const start = positions[i].idx + positions[i].len;
+    const end = i + 1 < positions.length ? positions[i + 1].idx : rest.length;
+    clauses[positions[i].name] = rest.slice(start, end).trim();
+  }
+
+  if (clauses.WHERE && /\b(SUM|COUNT|AVG|MIN|MAX)\s*\(/i.test(clauses.WHERE)) {
+    throw new Error('Внутри WHERE нельзя использовать SUM(), COUNT(), AVG()! Для фильтрации после группировки используй HAVING.');
+  }
+
+  function loadTableSource(srcStr) {
+    srcStr = srcStr.trim();
+    if (srcStr.startsWith('(')) {
+      let depth = 0, endParen = -1;
+      for (let i = 0; i < srcStr.length; i++) {
+        if (srcStr[i] === '(') depth++;
+        else if (srcStr[i] === ')') { depth--; if (depth === 0) { endParen = i; break; } }
+      }
+      const subSql = srcStr.slice(1, endParen);
+      const alias = srcStr.slice(endParen + 1).replace(/^AS\s+/i, '').trim();
+      if (!alias) throw new Error('Подзапросу в JOIN нужно дать псевдоним (например: ) pc ON ...).');
+      const subRows = executeSelect(subSql);
+      return {
+        alias,
+        cols: subRows.length ? Object.keys(subRows[0]) : [],
+        rows: subRows.map(r => {
+          const prefixed = {};
+          for (const k of Object.keys(r)) prefixed[`${alias}.${k}`] = r[k];
+          return prefixed;
+        })
+      };
+    }
+    const parts = srcStr.split(/\s+/);
+    const tblName = parts[0];
+    const alias = (parts[1] && parts[1].toUpperCase() === 'AS') ? parts[2] : (parts[1] || tblName);
+    if (!DB[tblName]) {
+      throw new Error(`Таблица "${tblName}" не найдена! Доступные таблицы: ${Object.keys(DB).join(', ')}.`);
+    }
+    const cols = Object.keys(DB[tblName][0]);
+    return {
+      alias,
+      cols,
+      rows: DB[tblName].map(r => {
+        const prefixed = {};
+        for (const k of cols) prefixed[`${alias}.${k}`] = r[k];
+        return prefixed;
+      })
+    };
+  }
+
+  const joinRegex = /\s+(INNER\s+JOIN|LEFT\s+OUTER\s+JOIN|LEFT\s+JOIN|JOIN)\s+/i;
+  let joinParts = [];
+  let depth = 0, inQ = false, qC = '', last = 0;
+  for (let i = 0; i < fromClause.length; i++) {
+    const c = fromClause[i];
+    if (inQ) { if (c === qC) inQ = false; continue; }
+    if (c === "'" || c === '"') { inQ = true; qC = c; continue; }
+    if (c === '(') depth++;
+    else if (c === ')') depth--;
+    else if (depth === 0) {
+      const m = fromClause.slice(i).match(joinRegex);
+      if (m && m.index === 0) {
+        joinParts.push({ type: joinParts.length === 0 ? 'BASE' : null, text: fromClause.slice(last, i).trim(), nextType: m[1].toUpperCase() });
+        i += m[0].length - 1;
+        last = i + 1;
+      }
+    }
+  }
+  joinParts.push({ text: fromClause.slice(last).trim() });
+
+  const baseTbl = loadTableSource(joinParts[0].text);
+  let workingRows = baseTbl.rows;
+
+  for (let i = 1; i < joinParts.length; i++) {
+    const jType = joinParts[i - 1].nextType;
+    const jText = joinParts[i].text;
+    const onPos = findClauseIndex(jText, /\s+ON\s+/i);
+    if (!onPos) throw new Error('После JOIN обязательно укажи условие соединения через ON (например: ON o.customer_id = c.id).');
+    const rightSrc = jText.slice(0, onPos.idx).trim();
+    const onCond = jText.slice(onPos.idx + onPos.len).trim();
+    const rightTbl = loadTableSource(rightSrc);
+
+    const nextRows = [];
+    const isLeft = jType.includes('LEFT');
+    for (const lRow of workingRows) {
+      let matched = false;
+      for (const rRow of rightTbl.rows) {
+        const merged = Object.assign({}, lRow, rRow);
+        if (evalCondition(merged, onCond)) {
+          nextRows.push(merged);
+          matched = true;
+        }
+      }
+      if (isLeft && !matched) {
+        const nullRight = {};
+        rightTbl.cols.forEach(c => nullRight[`${rightTbl.alias}.${c}`] = null);
+        nextRows.push(Object.assign({}, lRow, nullRight));
+      }
+    }
+    workingRows = nextRows;
+  }
+
+  if (clauses.WHERE) {
+    workingRows = workingRows.filter(r => evalCondition(r, clauses.WHERE));
+  }
+
+  const selectItems = splitTopLevel(selectClause, /^,/).map(item => {
+    const asMatch = item.match(/^(.+?)\s+AS\s+([a-zA-Z0-9_а-яА-ЯёЁ]+)$/i);
+    if (asMatch) return { expr: asMatch[1].trim(), alias: asMatch[2].trim() };
+    const bareName = item.includes('.') ? item.split('.').pop() : item;
+    return { expr: item.trim(), alias: bareName };
+  });
+
+  const hasAgg = selectItems.some(it => /\b(SUM|COUNT|AVG|MIN|MAX)\s*\(/i.test(it.expr));
+
+  function evalAggExpr(groupRows, expr) {
+    const m = expr.match(/^(SUM|COUNT|AVG|MIN|MAX)\s*\((.+)\)$/i);
+    if (!m) return evalScalarExpr(groupRows[0], expr);
+    const fn = m[1].toUpperCase();
+    const inner = m[2].trim();
+    if (fn === 'COUNT') {
+      if (inner === '*') return groupRows.length;
+      return groupRows.filter(r => evalScalarExpr(r, inner) !== null).length;
+    }
+    const vals = groupRows.map(r => Number(evalScalarExpr(r, inner))).filter(v => !isNaN(v));
+    if (vals.length === 0) return 0;
+    if (fn === 'SUM') return Math.round(vals.reduce((a, b) => a + b, 0) * 100) / 100;
+    if (fn === 'AVG') return Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100;
+    if (fn === 'MIN') return Math.min(...vals);
+    if (fn === 'MAX') return Math.max(...vals);
+  }
+
+  let resultRows = [];
+
+  if (clauses.GROUP || hasAgg) {
+    const groupCols = clauses.GROUP ? splitTopLevel(clauses.GROUP, /^,/) : [];
+    const groups = new Map();
+    for (const r of workingRows) {
+      const key = groupCols.length ? JSON.stringify(groupCols.map(gc => evalScalarExpr(r, gc))) : '__ALL__';
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(r);
+    }
+
+    for (const [, gRows] of groups) {
+      const out = {};
+      for (const it of selectItems) {
+        if (it.expr === '*') {
+          Object.assign(out, gRows[0]);
+        } else {
+          out[it.alias] = evalAggExpr(gRows, it.expr);
+        }
+      }
+      out.__groupRows = gRows;
+      resultRows.push(out);
+    }
+
+    if (clauses.HAVING) {
+      resultRows = resultRows.filter(r => {
+        const proxy = Object.assign({}, r.__groupRows[0], r);
+        return evalCondition(proxy, clauses.HAVING);
+      });
+    }
+    resultRows.forEach(r => delete r.__groupRows);
+  } else {
+    for (const r of workingRows) {
+      const out = {};
+      for (const it of selectItems) {
+        if (it.expr === '*') {
+          for (const k of Object.keys(r)) {
+            const shortK = k.split('.').pop();
+            out[shortK in out ? k : shortK] = r[k];
+          }
+        } else {
+          out[it.alias] = evalScalarExpr(r, it.expr);
+        }
+      }
+      resultRows.push(out);
+    }
+  }
+
+  if (clauses.ORDER) {
+    const orderSpecs = splitTopLevel(clauses.ORDER, /^,/).map(o => {
+      const p = o.trim().split(/\s+/);
+      const dir = (p[1] && p[1].toUpperCase() === 'DESC') ? -1 : 1;
+      const col = p[0].includes('.') ? p[0].split('.').pop() : p[0];
+      return { col, raw: p[0], dir };
+    });
+    resultRows.sort((a, b) => {
+      for (const sp of orderSpecs) {
+        const va = a[sp.col] !== undefined ? a[sp.col] : a[sp.raw];
+        const vb = b[sp.col] !== undefined ? b[sp.col] : b[sp.raw];
+        if (va === vb) continue;
+        if (va === null) return 1;
+        if (vb === null) return -1;
+        if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * sp.dir;
+        return String(va).localeCompare(String(vb), 'ru') * sp.dir;
+      }
+      return 0;
+    });
+  }
+
+  if (clauses.LIMIT) {
+    const lim = parseInt(clauses.LIMIT, 10);
+    if (!isNaN(lim)) resultRows = resultRows.slice(0, lim);
+  }
+
+  return resultRows;
+}
+
+function runStudentSql() {
+  const sql = document.getElementById('sql-input').value;
+  const fb = document.getElementById('sql-feedback');
+  const resWrap = document.getElementById('sql-result-wrap');
+  const m = MISSIONS[currentMissionIdx];
+
+  try {
+    const rows = executeSelect(sql);
+    const passed = m.check(rows);
+
+    if (passed) {
+      const firstTime = !state.lvl4Solved.includes(m.id);
+      if (firstTime) {
+        state.lvl4Solved.push(m.id);
+        addXp(25);
+      }
+      renderMissionsNav();
+      fb.innerHTML = `<div class="alert alert-success">🎉 <strong>Миссия №${m.id} выполнена! ${firstTime ? '(+25 XP)' : ''}</strong> Запрос вернул точные данные.
+        ${currentMissionIdx + 1 < MISSIONS.length ? `<button class="btn btn-primary btn-sm" style="margin-left:10px;" onclick="selectMission(${currentMissionIdx + 1})">Следующая миссия →</button>` : `<button class="btn btn-primary btn-sm" style="margin-left:10px;" onclick="goLevel(5)">Перейти на финальный блиц →</button>`}
+      </div>`;
+    } else {
+      fb.innerHTML = `<div class="alert alert-warning">⚠️ Запрос выполнился без синтаксических ошибок (получено строк: ${rows.length}), но результат пока не совпадает с условием миссии. Проверь фильтры, нужные столбцы или группировку!</div>`;
+    }
+
+    if (rows.length === 0) {
+      resWrap.innerHTML = `<div style="color:var(--text-muted); font-size:13px;">Запрос вернул пустой набор (0 строк).</div>`;
+    } else {
+      const cols = Object.keys(rows[0]);
+      resWrap.innerHTML = `
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:6px;">Результат выполнения (строк: ${rows.length}):</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+            <tbody>
+              ${rows.map(r => `<tr>${cols.map(c => `<td>${r[c] === null ? '<em style="color:#f87171">NULL</em>' : r[c]}</td>`).join('')}</tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+  } catch (err) {
+    recordMistake();
+    fb.innerHTML = `<div class="alert alert-danger">❌ <strong>Ошибка SQL:</strong> ${err.message}</div>`;
+    resWrap.innerHTML = '';
+  }
+}
+
+// ==================== УРОВЕНЬ 5: ЭКЗАМЕНАЦИОННЫЙ БЛИЦ ====================
+const BLITZ = [
+  {
+    q: '1. Какой тип данных нужно выбрать для цены изделия (price) в MySQL?',
+    opts: ['FLOAT — он быстрее всего считает дробные числа', 'DECIMAL(10,2) — считает деньги точно без дробной погрешности', 'INT — копейки никому не нужны'],
+    ans: 1
+  },
+  {
+    q: '2. Почему ИНН (0278114455) и телефон (08555449911) хранят в VARCHAR, а не в INT?',
+    opts: ['Чтобы не отрезался ведущий ноль в начале и не было переполнения 12-значного ИНН', 'Потому что INT в MySQL запрещён для заказчиков', 'Чтобы можно было складывать ИНН через SUM()'],
+    ans: 0
+  },
+  {
+    q: '3. Зачем для таблиц указывают движок ENGINE=InnoDB?',
+    opts: ['Чтобы работал цветной интерфейс в phpMyAdmin', 'Потому что только InnoDB (в отличие от MyISAM) поддерживает внешние ключи FOREIGN KEY и транзакции', 'Чтобы автоматически сжимать картинки'],
+    ans: 1
+  },
+  {
+    q: '4. В чём главное отличие INNER JOIN от LEFT JOIN?',
+    opts: ['INNER JOIN быстрее в 100 раз', 'INNER JOIN берёт только совпадающие пары, а LEFT JOIN оставляет ВСЕ строки левой таблицы (даже без пары справа)', 'Разницы нет, это синонимы'],
+    ans: 1
+  },
+  {
+    q: '5. Чем WHERE отличается от HAVING?',
+    opts: ['WHERE фильтрует строки ДО группировки GROUP BY, а HAVING — уже сгруппированные агрегаты ПОСЛЕ GROUP BY', 'HAVING работает только с текстом, а WHERE только с числами', 'WHERE пишется в конце запроса после LIMIT'],
+    ans: 0
+  },
+  {
+    q: '6. Что произойдёт, если в запросе UPDATE или DELETE забыть написать WHERE?',
+    opts: ['MySQL выдаст ошибку защиты и ничего не сделает', 'Изменятся или удалятся АБСОЛЮТНО ВСЕ строки в таблице', 'Изменится только первая строка'],
+    ans: 1
+  },
+  {
+    q: '7. Чем COUNT(*) отличается от COUNT(inn)?',
+    opts: ['Ничем, оба считают все строки таблицы', 'COUNT(*) считает все строки, а COUNT(inn) не учитывает строки, где inn равен NULL', 'COUNT(inn) складывает цифры внутри ИНН'],
+    ans: 1
+  },
+  {
+    q: '8. Зачем заказ покупателя разделили на две таблицы: orders и order_items?',
+    opts: ['Чтобы усложнить жизнь студентам на зачёте', 'Чтобы при заказе нескольких позиций товаров не дублировать дату, клиента и статус в каждой строке (3НФ)', 'Потому что в одну таблицу нельзя записать больше 3 товаров'],
+    ans: 1
+  },
+  {
+    q: '9. Что делает ограничение UNIQUE на поле order_number (номер заказа)?',
+    opts: ['Сортирует заказы по алфавиту', 'Запрещает добавить два заказа с одинаковым номером', 'Автоматически увеличивает номер на 1'],
+    ans: 1
+  },
+  {
+    q: '10. Что делает кодировка utf8mb4 при создании базы данных?',
+    opts: ['Шифрует пароли пользователей', 'Гарантирует корректное хранение кириллицы и любых спецсимволов без «кракозябр»', 'Уменьшает размер базы в 4 раза'],
+    ans: 1
+  }
+];
+
+function renderBlitz() {
+  const wrap = document.getElementById('blitz-container');
+  const answeredCount = Object.keys(state.lvl5Answers).length;
+  const correctCount = BLITZ.filter((b, i) => state.lvl5Answers[i] === b.ans).length;
+
+  let html = BLITZ.map((b, idx) => {
+    const userAns = state.lvl5Answers[idx];
+    return `
+      <div style="background:var(--bg-input); border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:12px;">
+        <div style="font-weight:700; margin-bottom:8px;">${b.q}</div>
+        <div class="options-list">
+          ${b.opts.map((opt, oIdx) => {
+            let cls = '';
+            if (userAns !== undefined) {
+              if (oIdx === b.ans) cls = 'correct';
+              else if (oIdx === userAns) cls = 'wrong';
+            }
+            return `<button class="option-btn ${cls}" ${userAns !== undefined ? 'disabled' : ''} onclick="answerBlitz(${idx}, ${oIdx})"><span>${['А)','Б)','В)'][oIdx]}</span> <span>${opt}</span></button>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (answeredCount === BLITZ.length) {
+    const grade = correctCount >= 9 ? '5 (Отлично)' : correctCount >= 7 ? '4 (Хорошо)' : correctCount >= 5 ? '3 (Удовлетворительно)' : 'Нужно повторить теорию';
+    html += `
+      <div class="cert-box">
+        <div style="font-size:22px; font-weight:800; margin-bottom:6px;">🎓 Карточка прохождения тренажёра</div>
+        <div style="color:#93c5fd; margin-bottom:14px;">Лабораторная работа №5 • База данных «СпецТекс» (3НФ и SQL)</div>
+        <div style="margin-bottom:14px;">
+          <input type="text" class="std-input" id="std-name-input" placeholder="Введи Фамилию, Имя и № группы..." style="width:320px; max-width:100%;">
+        </div>
+        <div style="display:flex; justify-content:center; gap:18px; flex-wrap:wrap; font-size:14.5px; margin-bottom:10px;">
+          <div>⚡ Очков: <strong>${state.xp} XP</strong></div>
+          <div>💻 SQL-миссий: <strong>${state.lvl4Solved.length} / ${MISSIONS.length}</strong></div>
+          <div>📝 Блиц: <strong>${correctCount} / ${BLITZ.length}</strong></div>
+          <div>⚠️ Всего ошибок: <strong>${state.mistakes}</strong></div>
+          <div>🏅 Оценка за блиц: <strong>${grade}</strong></div>
+        </div>
+        <div style="font-size:12px; color:var(--text-muted);">Покажи этот экран преподавателю для допуска к защите!</div>
+      </div>
+    `;
+  }
+  wrap.innerHTML = html;
+}
+
+function answerBlitz(qIdx, oIdx) {
+  if (state.lvl5Answers[qIdx] !== undefined) return;
+  state.lvl5Answers[qIdx] = oIdx;
+  if (oIdx === BLITZ[qIdx].ans) addXp(10);
+  else recordMistake();
+  if (Object.keys(state.lvl5Answers).length === BLITZ.length) state.lvl5Done = true;
+  saveState();
+  renderBlitz();
+}
+
+// ==================== ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ ====================
+loadState();
+renderExcelTable(0);
+if (state.lvl1Anoms.every(Boolean)) {
+  document.getElementById('lvl1-quiz-card').style.display = 'block';
+  updateLvl1Pill();
+}
+renderLevel2();
+renderLevel3();
+renderSchemaBrowser();
+renderMissionsNav();
+renderBlitz();
+updateHud();
+</script>
+</body>
+</html>
